@@ -58,3 +58,44 @@ def test_hilbert_rejects_too_short():
 def test_welch_rejects_non_pow2_nperseg():
   with pytest.raises(ValueError):
     dsp.welch(np.ones(16, np.float32), nperseg=12)
+
+
+def test_istft_rejects_non_pair():
+  with pytest.raises(ValueError):
+    dsp.istft(np.zeros((129, 4), np.float32), win=256)
+
+
+def test_istft_rejects_mismatched_halves():
+  Zr = np.zeros((129, 4), np.float32)
+  Zi = np.zeros((129, 3), np.float32)
+  with pytest.raises(ValueError):
+    dsp.istft((Zr, Zi), win=256, hop=128)
+
+
+def test_istft_rejects_non_power_of_two_window():
+  # stft would zero-pad the FFT and keep only win//2+1 bins, which cannot be inverted.
+  Zr = np.zeros((51, 2), np.float32)
+  Zi = np.zeros((51, 2), np.float32)
+  with pytest.raises(ValueError):
+    dsp.istft((Zr, Zi), win=100, hop=50)
+
+
+def test_istft_rejects_wrong_bin_count():
+  Zr = np.zeros((10, 2), np.float32)
+  Zi = np.zeros((10, 2), np.float32)
+  with pytest.raises(ValueError):
+    dsp.istft((Zr, Zi), win=256, hop=128)
+
+
+def test_istft_rejects_nonpositive_hop():
+  Zr = np.zeros((129, 2), np.float32)
+  Zi = np.zeros((129, 2), np.float32)
+  with pytest.raises(ValueError):
+    dsp.istft((Zr, Zi), win=256, hop=0)
+
+
+def test_istft_empty_frames_is_empty():
+  Zr = np.zeros((129, 0), np.float32)
+  Zi = np.zeros((129, 0), np.float32)
+  y = dsp.istft((Zr, Zi), win=256, hop=128)
+  assert y.shape == (0,) and y.dtype == np.float32
