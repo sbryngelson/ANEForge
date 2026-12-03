@@ -344,6 +344,85 @@ def stft(x, win=256, hop=None, window: str = "hann"):
   return Zr, Zi
 
 
+def _hermitian_spectrum(zr: np.ndarray, zi: np.ndarray, N: int) -> tuple[np.ndarray, np.ndarray]:
+  """Expand a one-sided real spectrum (length N//2+1) to a length-N Hermitian pair.
+
+  DC and Nyquist imaginaries are cleared, matching `numpy.fft.irfft` (a real signal's
+  forward FFT only lands there by fp16 noise)."""
+  zr = np.asarray(zr, np.float32).reshape(-1)
+  zi = np.asarray(zi, np.float32).reshape(-1)
+  Yr = np.empty(N, np.float32)
+  Yi = np.empty(N, np.float32)
+  h = N // 2 + 1                                          # one-sided length, Nyquist included
+  Yr[:h] = zr
+  Yi[:h] = zi
+  Yi[0] = 0.0
+  Yi[N // 2] = 0.0                                        # Nyquist is real for even N
+  Yr[h:] = zr[-2:0:-1]                                    # X[N-k] = conj(X[k]), k = 1..N/2-1
+  Yi[h:] = -zi[-2:0:-1]
+  return Yr, Yi
+
+
+def _overlap_add(frames: np.ndarray, w: np.ndarray, hop: int) -> np.ndarray:
+  """Window `frames` [n_frames, win], overlap-add at `hop`, divide by the accumulated w^2.
+
+  Bins whose envelope is at or below 1e-10 are left as the raw sum (not divided), the same
+  guard as `scipy.signal.istft` -- hann's endpoints are exactly zero and must not blow up."""
+  n_frames, win_len = frames.shape
+  out_len = (n_frames - 1) * hop + win_len
+  acc = np.zeros(out_len, np.float64)
+  env = np.zeros(out_len, np.float64)
+  w64 = np.asarray(w, np.float64)
+  w2 = w64 * w64
+  for t in range(n_frames):
+    a = t * hop
+    acc[a:a + win_len] += frames[t] * w64                 # synthesis window, same as analysis
+    env[a:a + win_len] += w2                              # COLA denominator: sum of w^2
+  acc /= np.where(env > 1e-10, env, 1.0)                 # near-zero edges stay the raw sum
+  return acc.astype(np.float32)
+
+
+def istft(Z, win=256, hop=None, window: str = "hann"):
+  """Inverse STFT by overlap-add. `Z` is the `(Zr, Zi)` pair from `stft` (one-sided
+  `[n_freq, n_frames]` halves, no 1/sum(win) scaling). Each frame is inverse-FFT'd on the ANE
+  (`ifft_plan` plus the fp16-range guard in `_ifft_real_scaled`), re-windowed, and overlap-added
+  at `hop`; the sum is divided by the accumulated squared-window envelope. Envelope bins at or
+  below 1e-10 (hann endpoints) are left unscaled, matching `scipy.signal.istft`. `win` must be
+  a power of two so the stored half is a complete real FFT. Returns the reconstructed signal
+  of length `(n_frames - 1)*hop + win` (`stft` drops a trailing partial frame)."""
+  if isinstance(Z, (str, bytes)) or not isinstance(Z, (tuple, list)) or len(Z) != 2:
+    raise ValueError("istft: expected the (Zr, Zi) pair returned by stft")
+  Zr = np.asarray(Z[0], np.float32)
+  Zi = np.asarray(Z[1], np.float32)
+  if Zr.ndim != 2 or Zi.shape != Zr.shape:
+    raise ValueError(f"istft: Zr and Zi must share shape [n_freq, n_frames]; got {Zr.shape} and {Zi.shape}")
+  n_freq, n_frames = int(Zr.shape[0]), int(Zr.shape[1])
+  if isinstance(win, (int, np.integer)):
+    win_len = int(win)
+    w = get_window(window, win_len)
+  else:
+    w = np.asarray(win, np.float32).ravel()
+    win_len = int(w.shape[0])
+  if hop is None: hop = win_len // 4                      # same default as stft (75% overlap)
+  if hop < 1:
+    raise ValueError(f"istft: hop must be >= 1; got {hop}")
+  hop = int(hop)
+  N = _next_fft_size(win_len)
+  if N != win_len:
+    raise ValueError(f"istft: win length {win_len} must be a power of two "
+                     f"(the on-ANE FFT pads to {N}, so stft's half-spectrum is not invertible)")
+  if n_freq != N // 2 + 1:
+    raise ValueError(f"istft: expected {N // 2 + 1} frequency bins for win {win_len}; got {n_freq}")
+  if n_frames == 0:
+    return np.zeros(0, np.float32)                        # nothing to invert; no ANE dispatch
+  iplan = ifft_plan(N)
+  frames = np.empty((n_frames, win_len), np.float64)
+  for t in range(n_frames):
+    Yr, Yi = _hermitian_spectrum(Zr[:, t], Zi[:, t], N)
+    frames[t] = _ifft_real_scaled(Yr, Yi, N, iplan)      # real iFFT, pre-scaled into fp16 range
+  return _overlap_add(frames, w, hop)
+
+
 def spectrogram(x, win=256, hop=None, window: str = "hann", mode: str = "magnitude"):
   """Magnitude (or power) spectrogram = |STFT|; `mode` in {'magnitude','power'}."""
   Zr, Zi = stft(x, win=win, hop=hop, window=window)
@@ -464,7 +543,7 @@ __all__ = [
   "hann", "hamming", "blackman", "kaiser", "bartlett", "tukey",
   "flattop", "blackmanharris", "nuttall", "cosine", "gaussian", "get_window",
   "sawtooth", "square", "chirp",
-  "fir_filter", "fft_convolve", "freq_filter", "stft", "spectrogram",
+  "fir_filter", "fft_convolve", "freq_filter", "stft", "istft", "spectrogram",
   "correlate", "autocorrelate", "iir_filter", "hilbert", "detrend",
 ]
 
@@ -595,6 +674,26 @@ def _selftest():
     record("spectrogram (power)",
            _relerr(spec[:, :m], (mag_ref[:, :m]) ** 2), "GOOD", "vs |scipy stft|^2")
 
+  # ---- istft: overlap-add inverse. hann at 50% overlap; interior only -------- #
+  # Edges are excluded: a periodic hann is zero at n=0, so the COLA envelope vanishes
+  # there and the first/last hop is a single ill-conditioned window.
+  sx_i = rng.standard_normal(2048).astype(np.float32)
+  win_i, hop_i = 256, 128
+  y_rt = istft(stft(sx_i, win=win_i, hop=hop_i, window="hann"), win=win_i, hop=hop_i, window="hann")
+  record("istft roundtrip (hann 50%)", _relerr(y_rt[hop_i:-hop_i], sx_i[hop_i:-hop_i]),
+         "GOOD", "interior; divide by accumulated window^2")
+  if have_scipy:
+    import warnings
+    w_i = get_window("hann", win_i)
+    with warnings.catch_warnings():
+      warnings.simplefilter("ignore", UserWarning)       # scipy warns: hann endpoints fail NOLA
+      _, _, Zs_i = ss.stft(sx_i, nperseg=win_i, noverlap=win_i - hop_i, window=w_i,  # type: ignore[call-arg]
+                           boundary=None, padded=False, return_onesided=True)
+      _, y_sci = ss.istft(Zs_i, nperseg=win_i, noverlap=win_i - hop_i, window=w_i,  # type: ignore[call-arg]
+                          boundary=False)
+    record("istft vs scipy.istft", _relerr(y_rt[hop_i:-hop_i], np.asarray(y_sci)[hop_i:-hop_i]),
+           "GOOD", "hann 50%, no boundary pad")
+
   # ---- correlate / autocorrelate vs np.correlate ---------------------------- #
   ca = rng.standard_normal(128).astype(np.float32)
   cb_short = rng.standard_normal(8).astype(np.float32)
@@ -671,7 +770,7 @@ def _selftest():
   print("    * fir_filter   - FIR is a convolution; native 1xK conv (K<=15) or FFT fallback.")
   print("    * fft_convolve - linear convolution via the matmul-FFT (single-block / overlap-add).")
   print("    * freq_filter  - FFT -> brick-wall spectral mask -> iFFT (lowpass/highpass/band).")
-  print("    * stft/spectrogram - windowed framed FFTs, one matmul-FFT per frame (independent).")
+  print("    * stft/istft/spectrogram - framed FFTs; istft overlap-adds and divides by window^2.")
   print("    * correlate/autocorrelate - CrossCorrelation bridge (conv without the flip).")
   print("    All feed-forward, every stage a matmul/conv/elementwise map; fp16-clean (~1e-3),")
   print("    flat in length (wide accumulator). FIR + FFT-based DSP FIT THE ANE.")
