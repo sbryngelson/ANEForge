@@ -4,6 +4,8 @@ builders (`group_norm_train`, `conv_block`, `cifar_cnn`). See docs/developer/mod
 from __future__ import annotations
 
 
+from typing import Any
+
 import numpy as np
 
 from .graph import Tensor, concat, conv, input, mha, space_to_depth, _const
@@ -497,7 +499,7 @@ class ViT:
   def __init__(self, name: str, int8: bool = False) -> None:
     from transformers import AutoConfig, AutoImageProcessor, AutoModelForImageClassification  # lazy
     cfg = AutoConfig.from_pretrained(name)
-    self.proc = AutoImageProcessor.from_pretrained(name)
+    self.proc: Any = AutoImageProcessor.from_pretrained(name)  # transformers 5.26 infers a (proc, kwargs) tuple
     sd = {k: v.detach().numpy().astype(np.float32)
           for k, v in AutoModelForImageClassification.from_pretrained(name).state_dict().items()}
     marker = ".embeddings.cls_token"
@@ -691,7 +693,7 @@ class CLIP:
       raise ValueError(f"load_clip: {name!r} is not a CLIP model (model_type={getattr(cfg, 'model_type', None)!r})")
     self.tok = AutoTokenizer.from_pretrained(name)
     try:
-      self.proc = AutoImageProcessor.from_pretrained(name)
+      self.proc: Any = AutoImageProcessor.from_pretrained(name)  # transformers 5.26 infers a (proc, kwargs) tuple
     except Exception:
       self.proc = None
     sd = {k: v.detach().numpy().astype(np.float32)
