@@ -388,8 +388,11 @@ def istft(Z, win=256, hop=None, window: str = "hann"):
   (`ifft_plan` plus the fp16-range guard in `_ifft_real_scaled`), re-windowed, and overlap-added
   at `hop`; the sum is divided by the accumulated squared-window envelope. Envelope bins at or
   below 1e-10 (hann endpoints) are left unscaled, matching `scipy.signal.istft`. `win` must be
-  a power of two so the stored half is a complete real FFT. Returns the reconstructed signal
-  of length `(n_frames - 1)*hop + win` (`stft` drops a trailing partial frame)."""
+  a power of two so the stored half is a complete real FFT, and `hop` an integer in [1, win].
+  Returns the reconstructed signal of length `(n_frames - 1)*hop + win` (`stft` drops a
+  trailing partial frame). Only the interior is accurate: within about one hop of either end
+  the envelope approaches zero (hann is zero at n=0), and dividing by it amplifies the fp16
+  error of each frame, so those samples can be wrong by O(1) where scipy's float64 path is not."""
   if isinstance(Z, (str, bytes)) or not isinstance(Z, (tuple, list)) or len(Z) != 2:
     raise ValueError("istft: expected the (Zr, Zi) pair returned by stft")
   Zr = np.asarray(Z[0], np.float32)
@@ -404,9 +407,11 @@ def istft(Z, win=256, hop=None, window: str = "hann"):
     w = np.asarray(win, np.float32).ravel()
     win_len = int(w.shape[0])
   if hop is None: hop = win_len // 4                      # same default as stft (75% overlap)
-  if hop < 1:
-    raise ValueError(f"istft: hop must be >= 1; got {hop}")
+  if isinstance(hop, bool) or not isinstance(hop, (int, np.integer)):
+    raise ValueError(f"istft: hop must be an integer; got {hop!r}")
   hop = int(hop)
+  if not 1 <= hop <= win_len:                             # hop > win leaves gaps no frame covers
+    raise ValueError(f"istft: hop must be in [1, {win_len}]; got {hop}")
   N = _next_fft_size(win_len)
   if N != win_len:
     raise ValueError(f"istft: win length {win_len} must be a power of two "

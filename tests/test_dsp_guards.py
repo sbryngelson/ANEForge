@@ -94,6 +94,28 @@ def test_istft_rejects_nonpositive_hop():
     dsp.istft((Zr, Zi), win=256, hop=0)
 
 
+@pytest.mark.parametrize("hop", [128.5, 128.0, "128", True])
+def test_istft_rejects_non_integer_hop(hop):
+  Zr = np.zeros((129, 2), np.float32)
+  Zi = np.zeros((129, 2), np.float32)
+  with pytest.raises(ValueError):
+    dsp.istft((Zr, Zi), win=256, hop=hop)
+
+
+def test_istft_rejects_hop_longer_than_window():
+  # scipy raises (NOLA); overlap-add would leave uncovered samples as silent zeros.
+  Zr = np.zeros((129, 2), np.float32)
+  Zi = np.zeros((129, 2), np.float32)
+  with pytest.raises(ValueError):
+    dsp.istft((Zr, Zi), win=256, hop=257)
+
+
+def test_istft_accepts_numpy_integer_hop_equal_to_window():
+  Zr = np.zeros((129, 0), np.float32)
+  Zi = np.zeros((129, 0), np.float32)
+  assert dsp.istft((Zr, Zi), win=256, hop=np.int64(256)).shape == (0,)
+
+
 def test_istft_empty_frames_is_empty():
   Zr = np.zeros((129, 0), np.float32)
   Zi = np.zeros((129, 0), np.float32)
