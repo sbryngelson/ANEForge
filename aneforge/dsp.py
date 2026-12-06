@@ -242,13 +242,13 @@ def fft_convolve(x, h, block: int | None = None):
   # overlap-add: choose an FFT size, step = N-K+1 samples per block.
   N = _next_fft_size(max(block, 2 * K))
   step = N - K + 1
-  Hr, Hi = fft(np.pad(h, (0, N - K)), np.zeros(N, np.float32), N)
   fplan = fft_plan(N); iplan = ifft_plan(N)
+  Hr, Hi = _fft_scaled(np.pad(h, (0, N - K)), None, N, fplan)
   y = np.zeros(out_len, np.float32)
   for start in range(0, L, step):
     seg = x[start:start + step]
     seg = np.pad(seg, (0, N - seg.shape[0]))
-    Xr, Xi = fplan(seg, np.zeros(N, np.float32))
+    Xr, Xi = _fft_scaled(seg, None, N, fplan)
     Yr = Xr * Hr - Xi * Hi
     Yi = Xr * Hi + Xi * Hr
     yr = _ifft_real_scaled(Yr, Yi, N, iplan)
@@ -257,23 +257,54 @@ def fft_convolve(x, h, block: int | None = None):
   return y
 
 
-def _ifft_real_scaled(Yr: np.ndarray, Yi: np.ndarray, N: int, iplan=None) -> np.ndarray:
-  """Inverse-FFT a spectrum to a real signal, pre-scaling into fp16 range (the iFFT sums before the 1/N scale) and undoing on the host."""
-  peak = float(np.sum(np.sqrt(Yr.astype(np.float64) ** 2 + Yi.astype(np.float64) ** 2)))
-  s = 1.0
-  if peak > 1.0:
-    s = 30000.0 / peak                              # keep unscaled accumulator < ~3e4
+# The staged FFT takes fp16 input, keeps fp16 intermediates, and returns fp16. Every output bin
+# and every stage's partial sum is bounded by sum|x| (unit-modulus twiddles), so scaling the input
+# to sum|x| = _FP16_SUM cannot overflow (fp16 max 65504), and it lifts small signals out of the
+# fp16 subnormal range (< 6.1e-5). The scale is a power of two, so applying and undoing it on
+# the host is exact.
+_FP16_SUM = 30000.0
+
+
+def _fp16_scale(re: np.ndarray, im: np.ndarray | None) -> float:
+  """Power-of-two s with s*sum|re + i*im| in (_FP16_SUM/2, _FP16_SUM]; 1.0 for an all-zero input."""
+  a = np.abs(re.astype(np.float64)) if im is None else np.hypot(re.astype(np.float64), im.astype(np.float64))
+  l1 = float(np.sum(a))
+  if not np.isfinite(l1) or l1 == 0.0: return 1.0
+  return float(2.0 ** math.floor(math.log2(_FP16_SUM / l1)))
+
+
+def _fft_scaled(xr, xi, N: int, plan=None) -> tuple[np.ndarray, np.ndarray]:
+  """Forward FFT on the ANE with the input scaled into fp16 range (see _FP16_SUM); returns fp64 (Xr, Xi).
+  `xi=None` is a real input."""
+  xr = np.asarray(xr, np.float64).ravel()
+  xi = None if xi is None else np.asarray(xi, np.float64).ravel()
+  s = _fp16_scale(xr, xi)
+  zr = (xr * s).astype(np.float32)
+  zi = np.zeros(N, np.float32) if xi is None else (xi * s).astype(np.float32)
+  Xr, Xi = (plan(zr, zi) if plan is not None else fft(zr, zi, N))
+  return Xr.astype(np.float64) / s, Xi.astype(np.float64) / s
+
+
+def _ifft_scaled(Yr: np.ndarray, Yi: np.ndarray, N: int, iplan=None) -> tuple[np.ndarray, np.ndarray]:
+  """Inverse FFT on the ANE with the spectrum scaled into fp16 range (the iFFT sums before its 1/N); returns fp64 (yr, yi)."""
+  Yr = np.asarray(Yr, np.float64); Yi = np.asarray(Yi, np.float64)
+  s = _fp16_scale(Yr, Yi)
   Ys_r = (Yr * s).astype(np.float32)
   Ys_i = (Yi * s).astype(np.float32)
-  yr, _ = (iplan(Ys_r, Ys_i) if iplan is not None else ifft(Ys_r, Ys_i, N))
-  return yr.astype(np.float64) / s
+  yr, yi = (iplan(Ys_r, Ys_i) if iplan is not None else ifft(Ys_r, Ys_i, N))
+  return yr.astype(np.float64) / s, yi.astype(np.float64) / s
+
+
+def _ifft_real_scaled(Yr: np.ndarray, Yi: np.ndarray, N: int, iplan=None) -> np.ndarray:
+  """Real part of `_ifft_scaled`: inverse-FFT a (Hermitian) spectrum to a real signal."""
+  return _ifft_scaled(Yr, Yi, N, iplan)[0]
 
 
 def _fft_conv_block(x: np.ndarray, h: np.ndarray, N: int) -> np.ndarray:
   """One-block FFT convolution at transform size N (>= len(x)+len(h)-1)."""
   L, K = x.shape[0], h.shape[0]
-  Xr, Xi = fft(np.pad(x, (0, N - L)), np.zeros(N, np.float32), N)
-  Hr, Hi = fft(np.pad(h, (0, N - K)), np.zeros(N, np.float32), N)
+  Xr, Xi = _fft_scaled(np.pad(x, (0, N - L)), None, N)
+  Hr, Hi = _fft_scaled(np.pad(h, (0, N - K)), None, N)
   Yr = Xr * Hr - Xi * Hi
   Yi = Xr * Hi + Xi * Hr
   return _ifft_real_scaled(Yr, Yi, N)
@@ -300,7 +331,7 @@ def freq_filter(x, kind: str, cutoff, fs: float = 2.0):
     raise ValueError(f"freq_filter: kind must be lowpass/highpass/bandpass/bandstop; got {kind!r}")
   mask = passband.astype(np.float32)
 
-  Xr, Xi = fft(np.pad(x, (0, N - L)), np.zeros(N, np.float32), N)
+  Xr, Xi = _fft_scaled(np.pad(x, (0, N - L)), None, N)
   Xr = Xr * mask
   Xi = Xi * mask
   yr = _ifft_real_scaled(Xr, Xi, N)                   # fp16-range-guarded iFFT
@@ -335,10 +366,9 @@ def stft(x, win=256, hop=None, window: str = "hann"):
   plan = fft_plan(N)
   Zr = np.empty((n_freq, n_frames), np.float32)
   Zi = np.empty((n_freq, n_frames), np.float32)
-  zero = np.zeros(N, np.float32)
   for t in range(n_frames):
     fr = np.pad(frames[t], (0, N - win_len))
-    Fr, Fi = plan(fr, zero)
+    Fr, Fi = _fft_scaled(fr, None, N, plan)              # per-frame fp16-range scale
     Zr[:, t] = Fr[:n_freq]
     Zi[:, t] = Fi[:n_freq]
   return Zr, Zi
@@ -513,8 +543,8 @@ def hilbert(x):
   else:
     h[1:(N + 1) // 2] = 2.0
   # FFT of x, apply the (real) one-sided response, IFFT back to the analytic signal
-  Xr, Xi = fft(x, np.zeros(N, np.float32), N)
-  y_re, y_im = ifft(Xr * h, Xi * h, N)
+  Xr, Xi = _fft_scaled(x, None, N)
+  y_re, y_im = _ifft_scaled(Xr * h, Xi * h, N)
   return y_re.astype(np.float32), y_im.astype(np.float32)
 
 
