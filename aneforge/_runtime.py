@@ -81,6 +81,9 @@ class _Dylib:
         ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_size_t)]
     lib.ane_e5rt_program_release.restype = None
     lib.ane_e5rt_program_release.argtypes = [ctypes.c_void_p]
+    if hasattr(lib, "ane_e5rt_last_failure"):   # absent from a dylib built before it was added
+      lib.ane_e5rt_last_failure.restype = ctypes.c_char_p
+      lib.ane_e5rt_last_failure.argtypes = [ctypes.POINTER(ctypes.c_int64)]
     # resident state: rebind an input port to read another port's output buffer
     # (aliasing own output->input keeps a tensor on-device across executes)
     lib.ane_e5rt_program_share_buffer.restype = ctypes.c_int
@@ -96,6 +99,43 @@ class _Dylib:
 
 
 _lib = _Dylib()
+
+
+# Two ANE limits, measured on an M5 Pro under macOS 27.2.1 (bench/program_limits_probe.py):
+# a program may have at most 255 ports (inputs + outputs) - one more fails in the compiler;
+# and the machine can hold about 115 loaded programs at once, shared by every process - the
+# next one fails when it is loaded (op_create), after compiling cleanly.
+MAX_PORTS = 255
+_LIVE = [0]   # programs this process holds (compiled, not yet released)
+
+
+class ANEResourceError(RuntimeError):
+  """The ANE refused to load a compiled program, which is what running out of its
+  machine-wide program slots looks like. Releasing programs (`.release()`) frees slots."""
+
+
+def _last_failure() -> tuple[str, int]:
+  """(stage, e5rt code) of this thread's last failed compile, from the dylib; ("", 0) if it predates it."""
+  fn = getattr(_lib, "ane_e5rt_last_failure", None)
+  if fn is None: return "", 0
+  code = ctypes.c_int64(0)
+  stage = fn(ctypes.byref(code))
+  return (stage.decode() if stage else ""), int(code.value)
+
+
+def compile_failure_message(mil_path, device_mask: int, stage: str, code: int, n_ports: int, live: int) -> str:
+  """The error for a failed compile: where it failed, and what that usually means."""
+  where = f"at {stage} (e5rt code {code})" if stage else "(see stderr for the Espresso error)"
+  msg = f"ane_e5rt_program_compile failed {where} (mil={mil_path}, mask=0x{device_mask:x})."
+  if stage == "op_create":
+    msg += (f" The program compiled but the ANE would not load it. That is what happens when its"
+            f" machine-wide program slots are used up (about 115 on an M5 Pro, macOS 27.2.1; other"
+            f" processes' programs count). This process holds {live}. Release programs you no longer"
+            f" need with .release(), or close other processes using the ANE.")
+  elif stage == "compile" and n_ports > MAX_PORTS:
+    msg += (f" The program has {n_ports} ports (inputs + outputs); the ANE compiler accepts at most"
+            f" {MAX_PORTS} on macOS 27.2.1. Split the graph into smaller programs.")
+  return msg
 
 
 def compile_check(mil_path, cache_dir, custom_ane_options=None, device_mask=ANE_MASK) -> int:
@@ -147,6 +187,7 @@ class Program:
     # per-port input dtype ("fp16" default, "uint8" for image inputs): only the feed differs
     self._input_dtypes = dict(input_dtypes or {})
     self._out_buffers = {name: np.zeros(shape, np.float16) for name, shape in outputs.items()}
+    _LIVE[0] += 1
 
   def _feed(self, name: str, arr: np.ndarray) -> None:
     """Copy `arr` into input port `name` (fp16 view, or raw bytes via uint16 view for uint8 ports)."""
@@ -234,6 +275,7 @@ class Program:
     if self._handle:
       _lib.ane_e5rt_program_release(self._handle)
       self._handle = 0
+      _LIVE[0] -= 1
 
   def __enter__(self) -> "Program":
     return self
@@ -274,7 +316,8 @@ class E5RT:
       out_n, out_s, ctypes.c_size_t(len(out_names)))
     _circuit.note_compile_result(bool(handle))
     if not handle:
-      raise RuntimeError(
-        f"ane_e5rt_program_compile failed (mil={mil_path}, mask=0x{device_mask:x}). "
-        "See stderr for the actual Espresso error.")
+      stage, code = _last_failure()
+      exc = ANEResourceError if stage == "op_create" else RuntimeError
+      raise exc(compile_failure_message(mil_path, device_mask, stage, code,
+                                        len(in_names) + len(out_names), _LIVE[0]))
     return Program(handle, inputs, outputs, device_mask, input_dtypes)

@@ -270,7 +270,10 @@ class LlamaPrefill:
     self.compress = compress       # None=fp16, or "int8"/"int4"/"blockwise" to quantize the ANE weights
     self._chunk_bytes = 1.6e9      # max fp16 weight bytes per decode program (under the ~2GB ANE ceiling)
     self._chunk_max_layers = 24    # max layers per decode program: deep small-dim models stay under the byte
-                                   # cap but hit an op-count ceiling (~31 layers, e.g. SmolLM2's 32) -> rc=-1
+                                   # cap but hit a port-count ceiling. A decode program has 7 + 4 ports per
+                                   # attention layer (K/V state in and out). It failed at execute (rc=-1)
+                                   # from ~31 layers (#254, macOS 26); on macOS 27.2.1 the limit is 255
+                                   # ports (62 layers) and over it the compile fails (_runtime.MAX_PORTS)
     self._lmT = None               # cached contiguous fp32 lm_head^T (host matmul); built on first use
     self.ane_lm_head = ane_lm_head  # run lm_head on the ANE (tiled compile_multi) instead of host matmul
     self._lmh: dict | None = None  # cached ANE lm_head program (built once, shape-independent of max_len)

@@ -335,6 +335,18 @@ static void op_free_ports_and_op(ane_e5rt_op_t *op) {
   op->library = NULL;
 }
 
+// Where the last ane_e5rt_program_compile on this thread failed, and the e5rt code it
+// got, so the caller can say what went wrong instead of pointing at stderr. The stage
+// names are the ones the fprintf lines below use.
+static __thread const char *g_fail_stage = "";
+static __thread long long g_fail_code = 0;
+#define FAIL_AT(stage, code) do { g_fail_stage = (stage); g_fail_code = (long long)(code); } while (0)
+
+extern "C" const char *ane_e5rt_last_failure(int64_t *code) {
+  if (code) *code = g_fail_code;
+  return g_fail_stage;
+}
+
 // Compile a MIL using the saved compile-time defaults; produces library+function+
 // op_options+operation. Caller owns ownership transfer into ane_e5rt_op_t.
 static int compile_and_build_op(const char *mil_path, const char *cache_dir,
@@ -343,16 +355,17 @@ static int compile_and_build_op(const char *mil_path, const char *cache_dir,
   void *library = NULL, *function = NULL;
   void *op_options = NULL, *operation = NULL;
   e5rt_error_code_t err;
+  FAIL_AT("", 0);
 
   err = e5rt_e5_compiler_config_options_create(&config);
-  if (err || !config) { fprintf(stderr, "config_create err=%lld\n", (long long)err); goto fail; }
+  if (err || !config) { FAIL_AT("config_create", err); fprintf(stderr, "config_create err=%lld\n", (long long)err); goto fail; }
   e5rt_e5_compiler_config_options_set_cache_bundle_location(config, cache_dir);
 
   err = e5rt_e5_compiler_create_with_config(&compiler, config);
-  if (err || !compiler) { fprintf(stderr, "compiler_create err=%lld\n", (long long)err); goto fail; }
+  if (err || !compiler) { FAIL_AT("compiler_create", err); fprintf(stderr, "compiler_create err=%lld\n", (long long)err); goto fail; }
 
   err = e5rt_e5_compiler_options_create(&options);
-  if (err || !options) goto fail;
+  if (err || !options) { FAIL_AT("options_create", err); goto fail; }
   e5rt_e5_compiler_options_set_compute_device_types_mask(options, device_mask);
   // Reuse the compiled bundle the previous compile wrote at `cache_dir` (the caller
   // content-addresses that location, so a hit matches this exact MIL + weights and
@@ -368,21 +381,22 @@ static int compile_and_build_op(const char *mil_path, const char *cache_dir,
 
   err = e5rt_e5_compiler_compile(compiler, mil_path, options, &library);
   if (err || !library) {
+    FAIL_AT("compile", err);
     fprintf(stderr, "compile(mask=0x%llx) err=%lld\n",
             (unsigned long long)device_mask, (long long)err);
     goto fail;
   }
 
   err = e5rt_program_library_retain_program_function(library, "main", &function);
-  if (err || !function) { fprintf(stderr, "retain_function err=%lld\n", (long long)err); goto fail; }
+  if (err || !function) { FAIL_AT("retain_function", err); fprintf(stderr, "retain_function err=%lld\n", (long long)err); goto fail; }
 
   err = e5rt_precompiled_compute_op_create_options_create_with_program_function(&op_options, function);
-  if (err || !op_options) { fprintf(stderr, "op_options_create err=%lld\n", (long long)err); goto fail; }
+  if (err || !op_options) { FAIL_AT("op_options_create", err); fprintf(stderr, "op_options_create err=%lld\n", (long long)err); goto fail; }
   e5rt_precompiled_compute_op_create_options_set_operation_name(op_options, "main");
   e5rt_precompiled_compute_op_create_options_set_allocate_intermediate_buffers(op_options, 1);
 
   err = e5rt_execution_stream_operation_create_precompiled_compute_operation_with_options(&operation, op_options);
-  if (err || !operation) { fprintf(stderr, "op_create err=%lld\n", (long long)err); goto fail; }
+  if (err || !operation) { FAIL_AT("op_create", err); fprintf(stderr, "op_create err=%lld\n", (long long)err); goto fail; }
 
   op_out->library = library;
   op_out->function = function;
@@ -574,14 +588,14 @@ extern "C" ane_e5rt_program_t *ane_e5rt_program_compile(
   op->n_inputs = n_inputs;
   for (size_t i = 0; i < n_inputs; i++) {
     if (port_alloc_and_bind(op->operation, input_names[i], input_sizes[i], 1, &op->inputs[i]) != 0) {
-      prog_destroy(prog); return NULL;
+      FAIL_AT("bind_input", 0); prog_destroy(prog); return NULL;
     }
   }
   op->outputs = (ane_e5rt_port_t*)calloc(n_outputs, sizeof(ane_e5rt_port_t));
   op->n_outputs = n_outputs;
   for (size_t i = 0; i < n_outputs; i++) {
     if (port_alloc_and_bind(op->operation, output_names[i], output_sizes[i], 0, &op->outputs[i]) != 0) {
-      prog_destroy(prog); return NULL;
+      FAIL_AT("bind_output", 0); prog_destroy(prog); return NULL;
     }
   }
 
@@ -600,6 +614,7 @@ extern "C" ane_e5rt_program_t *ane_e5rt_program_compile(
 
   e5rt_error_code_t err = e5rt_execution_stream_create(&prog->stream);
   if (err || !prog->stream) {
+    FAIL_AT("stream_create", err);
     fprintf(stderr, "stream_create err=%lld\n", (long long)err);
     prog_destroy(prog);
     return NULL;
