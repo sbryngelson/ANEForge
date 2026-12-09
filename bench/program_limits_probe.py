@@ -26,8 +26,11 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
-from bench._probe import chip as _chip
+_ROOT = str(Path(__file__).resolve().parents[1])   # run as a script, Python puts bench/ on the path, not the repo
+if _ROOT not in sys.path: sys.path.insert(0, _ROOT)
+from bench._probe import chip as _chip  # noqa: E402
 
 LO, HI = 2, 1024          # port bisection bounds (total ports)
 
@@ -68,22 +71,32 @@ def _worker(kind: str, n: int) -> str:
   raise ValueError(kind)
 
 
+def _env() -> dict:
+  """The worker's environment: the repo root on PYTHONPATH, whatever the caller's working directory."""
+  return dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in (_ROOT, os.environ.get("PYTHONPATH", "")) if p))
+
+
 def _cell(kind: str, n: int) -> str:
-  env = dict(os.environ, PYTHONPATH=os.environ.get("PYTHONPATH", "."))
+  env = _env()
   p = subprocess.run([sys.executable, __file__, "--worker", kind, str(n)], capture_output=True, text=True, env=env)
   lines = [ln for ln in p.stdout.splitlines() if ln.startswith(("OK", "WRONG", "COUNT", "C-FAIL"))]
   return lines[-1] if lines else "C-FAIL"
 
 
-def ports() -> int:
-  lo, hi = LO, HI                     # lo compiles, hi does not (checked first)
+def ports() -> int | None:
+  lo, hi = LO, HI                     # lo compiles, hi does not (both checked first)
+  first = _cell("outs", lo - 1)
+  if not first.startswith("OK"):      # nothing to bisect from: a setup problem, not a limit
+    print(f"  a {lo}-port program did not compile ({first}). Not a port limit: check the install,"
+          " and that ANE program slots are free (`slots`).")
+    return None
   if _cell("outs", hi - 1).startswith("OK"):
     print(f"  {hi} ports compile: no limit found below the probe's bound")
     return hi
   while hi - lo > 1:
     mid = (lo + hi) // 2
     lo, hi = (mid, hi) if _cell("outs", mid - 1).startswith("OK") else (lo, mid)
-  print(f"  1 input + N outputs: {lo} ports compile, {lo + 1} do not")
+  print(f"  1 input + N outputs: {lo} ports compile, {lo + 1} do not")   # lo was confirmed above
   ok, bad = _cell("mixed", lo), _cell("mixed", lo + 1)
   print(f"  mixed inputs and outputs: {lo} ports {ok}, {lo + 1} ports {bad}")
   return lo
@@ -91,8 +104,12 @@ def ports() -> int:
 
 def slots(hold: int) -> None:
   alone = _cell("count", 0)
+  if not alone.startswith("COUNT") or alone.split()[-1] == "0":
+    print(f"  not even one program loaded ({alone}). Check the install, and whether other processes"
+          " hold the ANE's program slots.")
+    return
   print(f"  alone: {alone.split()[-1]} programs loaded before the next failed")
-  env = dict(os.environ, PYTHONPATH=os.environ.get("PYTHONPATH", "."))
+  env = _env()
   holder = subprocess.Popen([sys.executable, __file__, "--worker", "hold", str(hold)], stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL, text=True, env=env)
   try:
