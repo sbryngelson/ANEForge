@@ -467,7 +467,10 @@ done:
 // rejects ops that have never been encoded (error string:
 // "Op has not been encoded and hence cannot be reset to 'ReadyForEncode'").
 // So we only call prepare on ops we've already encoded once.
-// Similarly `e5rt_execution_stream_reset` rejects fresh streams.
+// The stream is reset only once it has been used. Resetting a never-used stream
+// returns 0 on macOS 27.2.1 (and reportedly 26.x), so the guard is not needed for
+// it; it is kept because it costs nothing and earlier builds were reported to
+// reject that call.
 static int any_op_encoded(ane_e5rt_program_t *prog) {
   for (size_t i = 0; i < prog->n_ops; i++) if (prog->ops[i].encoded_once) return 1;
   return 0;

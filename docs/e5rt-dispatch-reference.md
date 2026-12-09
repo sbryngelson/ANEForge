@@ -128,7 +128,7 @@ e5rt_async_event_create(&evt, name, 0);                              // 3 args; 
 e5rt_execution_stream_operation_bind_completion_event(operation, evt);
 
 // re-encode path only (a stream that was already used):
-e5rt_execution_stream_reset(stream);                                 // rejects a fresh stream
+e5rt_execution_stream_reset(stream);                                 // only needed once used; also returns 0 on a fresh stream (27.2.1)
 e5rt_execution_stream_operation_prepare_op_for_encode(operation);    // only legal on already-encoded ops
 
 e5rt_execution_stream_encode_operation(stream, operation);           // once per op, in submission order
