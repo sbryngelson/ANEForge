@@ -27,6 +27,7 @@ from ._paired import Paired, paired
 from ._optimize import tune, tune_precision, tune_attention, attention_tiles
 from ._cost import estimate, estimate_provenance, precision_risk, project_peak
 from ._circuit import CompileBackoffError, reset as reset_compile_breaker
+from ._runtime import ANEResourceError
 from ._rewrite import reduce_sum_to_matmul, paired_subtract
 from .autograd import (Adam, adam_step, backward, backward_from, conv2d, conv_param,
                        mse, parameter, SGD, softmax_cross_entropy, Trainer, UnrolledTrainer)
@@ -51,7 +52,7 @@ __all__ = [
     "resize_bilinear", "upsample_bilinear", "affine",
     "compile", "tune", "tune_precision", "tune_attention", "attention_tiles", "estimate", "estimate_provenance",
     "precision_risk", "project_peak",
-    "CompileBackoffError", "reset_compile_breaker",
+    "CompileBackoffError", "reset_compile_breaker", "ANEResourceError",
     "reduce_sum_to_matmul", "paired_subtract",
     "load", "load_resnet", "load_resnet18", "load_vit", "load_gpt2", "load_clip", "load_whisper", "Encoder", "Vision", "ViT", "GPT2", "CLIP", "Whisper", "conv_block", "cifar_cnn", "group_norm_train",
     "Paired", "paired",
