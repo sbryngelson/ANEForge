@@ -14,8 +14,11 @@
 // returns a C++ std::string internally, not const char* - do not call from
 // pure C). Inspect failure mode via stderr Espresso log.
 //
-// ABI: arm64 AAPCS. All "create" entry points return the new object via the
-// last out-parameter (out goes LAST). Verified empirically.
+// ABI: arm64 AAPCS. Argument order, verified empirically: an entry point with no
+// owning object (a "create" constructor) takes its out-parameter FIRST, e.g.
+// (out, options); a method on an existing object takes that object first and its
+// out-parameter LAST, e.g. (library, name, out). The per-symbol typedefs below are
+// authoritative.
 
 #ifndef ANE_E5RT_API_H
 #define ANE_E5RT_API_H
