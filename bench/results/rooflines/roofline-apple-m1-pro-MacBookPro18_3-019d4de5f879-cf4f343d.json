@@ -1,7 +1,7 @@
 {
   "suite": "roofline",
   "schema_version": 2,
-  "contributor": null,
+  "contributor": "rYm-A",
   "machine": {
     "hardware": {
       "model_identifier": "MacBookPro18,3",
