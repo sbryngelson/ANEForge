@@ -1,0 +1,878 @@
+{
+  "suite": "canary",
+  "schema_version": 1,
+  "contributor": "eaglstun",
+  "machine": {
+    "hardware": {
+      "model_identifier": "Mac16,5",
+      "chip": "Apple M4 Max",
+      "physical_cpu": 16,
+      "p_cores": 12,
+      "e_cores": 4,
+      "gpu_cores": 40,
+      "memory_architecture": "unified",
+      "ram_gb": 64,
+      "ram_bytes": 68719476736,
+      "ane_rated_tops": 38.0
+    },
+    "hardware_hash": "cd498074ac75",
+    "environment": {
+      "model_name": "MacBook Pro",
+      "macos_version": "27.2.1",
+      "macos_build": "26B131",
+      "aneforge_version": "0.1.dev387",
+      "aneforge_git": {
+        "commit": "33aacaed06d3132cffe6c2607a030073d265e6bc",
+        "short": "33aacaed06d3",
+        "branch": "bench/canary",
+        "dirty": false,
+        "main": {
+          "ref": "origin/main",
+          "canonical": false,
+          "merge_base": "899513fe688bef24191f5c269cd38cb709f331dd",
+          "merge_base_short": "899513fe688b",
+          "commits_ahead": 1,
+          "commits_behind": 0
+        }
+      },
+      "power": {
+        "source": "ac",
+        "is_laptop": true,
+        "energy_mode": {
+          "mode": "automatic",
+          "raw": 0,
+          "key": "powermode"
+        },
+        "battery_pct": 100,
+        "battery_state": "charged"
+      },
+      "gpu_wired_limit_mb": 0,
+      "thermal_state": "nominal",
+      "have_sudo": false,
+      "timestamp_utc": "2026-12-17T04:17:25Z"
+    },
+    "run_id": "56b1f006"
+  },
+  "steps": [
+    {
+      "step": "corpus",
+      "argv": [
+        "tests/run_corpus.py"
+      ],
+      "seconds": 1.4,
+      "returncode": 0,
+      "stdout_tail": [
+        "sdpa_S2048                           fp16  PASS    relerr 0.0047326",
+        "sdpa_S4096                           fp16  PASS    relerr 0.010037",
+        "matmul_K512                          fp16  PASS    relerr 0.00034301",
+        "matmul_K2048                         fp16  PASS    relerr 0.00042417",
+        "matmul_K5632                         fp16  PASS    relerr 0.00037068",
+        "conv_C64_32x32                       fp16  PASS    relerr 0.00036612",
+        "conv_C256_32x32                      fp16  PASS    relerr 0.00043011",
+        "conv_C512_64x64                      fp16  PASS    relerr 0.00046703",
+        "group_norm_C32_32x32                 fp16  PASS    relerr 0.00074454",
+        "group_norm_C256_32x32                fp16  PASS    relerr 0.00098642",
+        "group_norm_C512_64x64                fp16  PASS    relerr 0.0015304",
+        "group_norm_C512_128x128              fp16  PASS    relerr 0.0014409",
+        "group_norm_C640_64x64                fp16  PASS    relerr 0.0018989",
+        "layer_norm_D256                      fp16  PASS    relerr 0.00098528",
+        "layer_norm_D1024                     fp16  PASS    relerr 0.0017046",
+        "layer_norm_D4096                     fp16  PASS    relerr 0.0010468",
+        "softmax_N1024                        fp16  PASS    relerr 0.00066594",
+        "softmax_N4096                        fp16  PASS    relerr 0.001304",
+        "reduce_mean_N1024                    fp16  PASS    relerr 0.00041143",
+        "reduce_mean_N8192                    fp16  PASS    relerr 0.0010033",
+        "cumsum_4x64                          fp16  PASS    relerr 0.00030722",
+        "cumsum_8x256                         fp16  PASS    relerr 0.00030214",
+        "gather_ax0_16x32                     fp16  PASS    exact=True",
+        "gather_ax1_8x16                      fp16  PASS    exact=True",
+        "mha_S128_D256_H4                     fp16  PASS    relerr 0.0013474",
+        "mha_S512_D512_H8                     fp16  PASS    relerr 0.0012165",
+        "mlp_N8_512x2048x512                  fp16  PASS    relerr 0.0024883",
+        "mlp_N8_512x2048x512                  int8  PASS    relerr 0.01305",
+        "mlp_N64_768x3072x768                 fp16  PASS    relerr 0.0022579",
+        "mlp_N64_768x3072x768                 int8  PASS    relerr 0.011384",
+        "conv_block_C64_64x64                 fp16  PASS    relerr 0.00061216",
+        "conv_block_C256_32x32                fp16  PASS    relerr 0.00068522",
+        "bmm_B8_128x64x128                    fp16  PASS    relerr 0.00034872",
+        "bmm_B16_64x256x64                    fp16  PASS    relerr 0.00038047",
+        "deep_chain_D512_d12                  fp16  PASS    relerr 0.15395",
+        "",
+        "==============================================================================",
+        "variants run: 90   PASS 90   XFAIL 0   FAIL 0   ERROR 0   XPASS 0",
+        "relerr across 86 numeric variants: min 0.00e+00  median 6.84e-04  max 1.54e-01",
+        "GATE: GREEN  (90/90 green, 0 red)"
+      ],
+      "stderr_tail": [
+        "/Users/eeaglstun/Documents/dev/ANEForge/tests/_corpus.py:42: DispatchFloorWarning: aneforge.compile: dispatch-floor-bound program (predicted ~63us, ~all of it the fixed per-call cost). Every ANE call pays a fixed dispatch + firmware round-trip (~0.2 ms on M1) regardless of how small the work is, and dispatch is single-in-flight (threads/concurrency do NOT amortize it). To amortize, do more work per call: increase batch N (per-sample cost falls ~linearly toward the compute rate) or chain more ops into one program (share_buffer keeps state resident). Silence: filter aneforge.DispatchFloorWarning.",
+        "  net = af.compile(out_tensor, int8=int8)",
+        "/Users/eeaglstun/Documents/dev/ANEForge/tests/_corpus.py:42: DispatchFloorWarning: aneforge.compile: dispatch-floor-bound program (predicted ~63us, ~all of it the fixed per-call cost). Every ANE call pays a fixed dispatch + firmware round-trip (~0.2 ms on M1) regardless of how small the work is, and dispatch is single-in-flight (threads/concurrency do NOT amortize it). To amortize, do more work per call: increase batch N (per-sample cost falls ~linearly toward the compute rate) or chain more ops into one program (share_buffer keeps state resident). Silence: filter aneforge.DispatchFloorWarning.",
+        "  net = af.compile(out_tensor, int8=int8)",
+        "/Users/eeaglstun/Documents/dev/ANEForge/tests/_corpus.py:42: DispatchFloorWarning: aneforge.compile: dispatch-floor-bound program (predicted ~63us, ~all of it the fixed per-call cost). Every ANE call pays a fixed dispatch + firmware round-trip (~0.2 ms on M1) regardless of how small the work is, and dispatch is single-in-flight (threads/concurrency do NOT amortize it). To amortize, do more work per call: increase batch N (per-sample cost falls ~linearly toward the compute rate) or chain more ops into one program (share_buffer keeps state resident). Silence: filter aneforge.DispatchFloorWarning.",
+        "  net = af.compile(out_tensor, int8=int8)",
+        "/Users/eeaglstun/Documents/dev/ANEForge/tests/_corpus.py:42: DispatchFloorWarning: aneforge.compile: dispatch-floor-bound program (predicted ~76us, ~all of it the fixed per-call cost). Every ANE call pays a fixed dispatch + firmware round-trip (~0.2 ms on M1) regardless of how small the work is, and dispatch is single-in-flight (threads/concurrency do NOT amortize it). To amortize, do more work per call: increase batch N (per-sample cost falls ~linearly toward the compute rate) or chain more ops into one program (share_buffer keeps state resident). Silence: filter aneforge.DispatchFloorWarning.",
+        "  net = af.compile(out_tensor, int8=int8)",
+        "/Users/eeaglstun/Documents/dev/ANEForge/tests/_corpus.py:42: DispatchFloorWarning: aneforge.compile: dispatch-floor-bound program (predicted ~89us, ~all of it the fixed per-call cost). Every ANE call pays a fixed dispatch + firmware round-trip (~0.2 ms on M1) regardless of how small the work is, and dispatch is single-in-flight (threads/concurrency do NOT amortize it). To amortize, do more work per call: increase batch N (per-sample cost falls ~linearly toward the compute rate) or chain more ops into one program (share_buffer keeps state resident). Silence: filter aneforge.DispatchFloorWarning.",
+        "  net = af.compile(out_tensor, int8=int8)"
+      ],
+      "result": {
+        "gate": {
+          "verdict": "GREEN",
+          "green": 90,
+          "total": 90,
+          "red": 0
+        },
+        "counts": {
+          "PASS": 90
+        },
+        "variants": [
+          {
+            "name": "conv_stack_bias_relu",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_stack_bias_relu",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "cnn_gap_fc_classifier",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "cnn_gap_fc_classifier",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "transformer_encoder_block",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "rms_norm_linear_silu",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "group_norm_conv_relu",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "batch_norm_conv_relu",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "upsample_conv_sr",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "upsample_conv_sr",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "pixel_shuffle_subpixel_sr",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_transpose_decoder",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "instance_norm_block",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "local_response_norm_block",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "einsum_native_block",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "space_depth_roundtrip",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "crop_resize_nn_block",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "upsample_bilinear_block",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "elementwise_chain",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "activation_zoo",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "broadcast_rowvec",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "broadcast_3d_bias",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reshape_transpose_cancel",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "transpose_then_matmul",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reduce_sum_mean_axes",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reduce_amax_amin",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "center_softmax",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "matmul_rect_7x13x5",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "matmul_rect_7x13x5",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "bmm_rect_3x6x9x4",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "linear_relu_linear",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "linear_relu_linear",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "extra_activation_zoo",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "inverse_recip",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reduce_l1_sumsq",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reduce_log_sum",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "squeeze_expand_flatten2d",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "slice_by_size_window",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "stack_split",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "select_greater_max",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "tall_skinny_4096x1",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "wide_K_matmul_1x4096x8",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "wide_K_matmul_1x4096x8",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "singleton_axis_reduce",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv1x1_256ch",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv1x1_256ch",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "deep_chain_32ops",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_to_argmax_cut",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "sdpa_region_cut_region",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "multi_input_3",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "multi_input_image_max",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "int8_vs_fp16_deep_linear",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "int8_vs_fp16_deep_linear",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "sdpa_S256",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "sdpa_S1024",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "sdpa_S2048",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "sdpa_S4096",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "matmul_K512",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "matmul_K2048",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "matmul_K5632",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_C64_32x32",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_C256_32x32",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_C512_64x64",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "group_norm_C32_32x32",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "group_norm_C256_32x32",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "group_norm_C512_64x64",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "group_norm_C512_128x128",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "group_norm_C640_64x64",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "layer_norm_D256",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "layer_norm_D1024",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "layer_norm_D4096",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "softmax_N1024",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "softmax_N4096",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reduce_mean_N1024",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "reduce_mean_N8192",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "cumsum_4x64",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "cumsum_8x256",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "gather_ax0_16x32",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "gather_ax1_8x16",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "mha_S128_D256_H4",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "mha_S512_D512_H8",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "mlp_N8_512x2048x512",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "mlp_N8_512x2048x512",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "mlp_N64_768x3072x768",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "mlp_N64_768x3072x768",
+            "variant": "int8",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_block_C64_64x64",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "conv_block_C256_32x32",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "bmm_B8_128x64x128",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "bmm_B16_64x256x64",
+            "variant": "fp16",
+            "status": "PASS"
+          },
+          {
+            "name": "deep_chain_D512_d12",
+            "variant": "fp16",
+            "status": "PASS"
+          }
+        ]
+      },
+      "status": "ok"
+    },
+    {
+      "step": "slice_offset",
+      "argv": [
+        "bench/slice_offset_probe.py"
+      ],
+      "seconds": 5.0,
+      "returncode": 0,
+      "stdout_tail": [
+        "Apple M4 Max  n=8   (C-FAIL=compile, D-FAIL wrong(e)=max abs error e vs numpy)",
+        "",
+        "  stage 1    k1 k2   raw                  default              routed              ",
+        "  touch       0  1   OK                   OK                   OK                  ",
+        "  touch       1  0   C-FAIL RuntimeError  OK                   OK                  ",
+        "  touch       3  1   C-FAIL RuntimeError  OK                   OK                  ",
+        "  touch       2  6   C-FAIL RuntimeError  OK                   OK                  ",
+        "  touch       3  3   OK                   OK                   OK                  ",
+        "  swap        0  1   OK                   OK                   OK                  ",
+        "  swap        1  0   C-FAIL RuntimeError  OK                   OK                  ",
+        "  swap        3  1   C-FAIL RuntimeError  OK                   OK                  ",
+        "  swap        2  6   C-FAIL RuntimeError  OK                   OK                  ",
+        "  swap        3  3   OK                   OK                   OK                  ",
+        "  swap+elim   0  1   OK                   OK                   OK                  ",
+        "  swap+elim   1  0   D-FAIL wrong(2.73)   OK                   OK                  ",
+        "  swap+elim   3  1   D-FAIL wrong(3.67)   OK                   OK                  ",
+        "  swap+elim   2  6   D-FAIL wrong(3.76)   OK                   OK                  ",
+        "  swap+elim   3  3   OK                   OK                   OK                  ",
+        "",
+        "not OK: raw 9, default 0, routed 0. See issue #310; please report the chip, macOS version and commit with the table."
+      ],
+      "stderr_tail": [],
+      "result": {
+        "not_ok": {
+          "raw": 9,
+          "default": 0,
+          "routed": 0
+        },
+        "cells": [
+          {
+            "stage": "touch",
+            "k1": 0,
+            "k2": 1,
+            "raw": "OK",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "touch",
+            "k1": 1,
+            "k2": 0,
+            "raw": "C-FAIL RuntimeError",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "touch",
+            "k1": 3,
+            "k2": 1,
+            "raw": "C-FAIL RuntimeError",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "touch",
+            "k1": 2,
+            "k2": 6,
+            "raw": "C-FAIL RuntimeError",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "touch",
+            "k1": 3,
+            "k2": 3,
+            "raw": "OK",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap",
+            "k1": 0,
+            "k2": 1,
+            "raw": "OK",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap",
+            "k1": 1,
+            "k2": 0,
+            "raw": "C-FAIL RuntimeError",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap",
+            "k1": 3,
+            "k2": 1,
+            "raw": "C-FAIL RuntimeError",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap",
+            "k1": 2,
+            "k2": 6,
+            "raw": "C-FAIL RuntimeError",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap",
+            "k1": 3,
+            "k2": 3,
+            "raw": "OK",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap+elim",
+            "k1": 0,
+            "k2": 1,
+            "raw": "OK",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap+elim",
+            "k1": 1,
+            "k2": 0,
+            "raw": "D-FAIL wrong(2.73)",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap+elim",
+            "k1": 3,
+            "k2": 1,
+            "raw": "D-FAIL wrong(3.67)",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap+elim",
+            "k1": 2,
+            "k2": 6,
+            "raw": "D-FAIL wrong(3.76)",
+            "default": "OK",
+            "routed": "OK"
+          },
+          {
+            "stage": "swap+elim",
+            "k1": 3,
+            "k2": 3,
+            "raw": "OK",
+            "default": "OK",
+            "routed": "OK"
+          }
+        ]
+      },
+      "status": "ok"
+    },
+    {
+      "step": "program_limits",
+      "argv": [
+        "bench/program_limits_probe.py"
+      ],
+      "seconds": 7.9,
+      "returncode": 0,
+      "stdout_tail": [
+        "Apple M4 Max  (one compile per fresh process, breaker disabled)",
+        "ports per program:",
+        "  1 input + N outputs: 255 ports compile, 256 do not",
+        "  mixed inputs and outputs: 255 ports OK, 256 ports C-FAIL",
+        "loaded programs:",
+        "  alone: 124 programs loaded before the next failed",
+        "  with another process holding 100: 24",
+        "Please report the chip, macOS version and commit with the output."
+      ],
+      "stderr_tail": [],
+      "result": {
+        "max_ports": 255,
+        "mixed_ports_ok": true,
+        "slots_alone": 124,
+        "slots_held_by_other": 100,
+        "slots_beside_other": 24
+      },
+      "status": "ok"
+    },
+    {
+      "step": "numeric_cliffs",
+      "argv": [
+        "bench/numeric_cliffs.py",
+        "--out",
+        "{json_out}"
+      ],
+      "seconds": 0.3,
+      "returncode": 0,
+      "stdout_tail": [
+        "        \"K\": 8,",
+        "        \"expected\": 32752",
+        "      },",
+        "      {",
+        "        \"cliff\": 32758.8,",
+        "        \"K\": 32,",
+        "        \"expected\": 32752",
+        "      },",
+        "      {",
+        "        \"cliff\": 32758.8,",
+        "        \"K\": 64,",
+        "        \"expected\": 32752",
+        "      },",
+        "      {",
+        "        \"cliff\": 32758.8,",
+        "        \"K\": 128,",
+        "        \"expected\": 32752",
+        "      }",
+        "    ]",
+        "  },",
+        "  \"slice_saturation\": {",
+        "    \"metric\": \"sliced_value_inf_cliff\",",
+        "    \"cliff\": null,",
+        "    \"note\": \"still finite at hi=60000 (no cliff in range)\",",
+        "    \"expected_pre_a16\": 4094,",
+        "    \"interpretation\": \"None == exact (A16/M5); a number == the pre-A16 clamp\"",
+        "  },",
+        "  \"reduce_exactness\": {",
+        "    \"metric\": \"last_all_exact_integer_row_sum\",",
+        "    \"expected_boundary\": 2048,",
+        "    \"n_terms\": 8,",
+        "    \"last_all_exact\": 2048,",
+        "    \"first_wrong\": {",
+        "      \"target\": 2049,",
+        "      \"got\": 2050.0",
+        "    }",
+        "  }",
+        "}",
+        "",
+        "wrote /var/folders/8g/_pqtzcvd1_991lwswz4n6mxr0000gn/T/tmpw4j90ij6/numeric_cliffs.json"
+      ],
+      "stderr_tail": [],
+      "result": {
+        "plane": "numeric",
+        "matmul_saturation": {
+          "metric": "output_magnitude_inf_cliff",
+          "expected": 32752,
+          "by_K": [
+            {
+              "cliff": 32758.8,
+              "K": 4,
+              "expected": 32752
+            },
+            {
+              "cliff": 32758.8,
+              "K": 8,
+              "expected": 32752
+            },
+            {
+              "cliff": 32758.8,
+              "K": 32,
+              "expected": 32752
+            },
+            {
+              "cliff": 32758.8,
+              "K": 64,
+              "expected": 32752
+            },
+            {
+              "cliff": 32758.8,
+              "K": 128,
+              "expected": 32752
+            }
+          ]
+        },
+        "slice_saturation": {
+          "metric": "sliced_value_inf_cliff",
+          "cliff": null,
+          "note": "still finite at hi=60000 (no cliff in range)",
+          "expected_pre_a16": 4094,
+          "interpretation": "None == exact (A16/M5); a number == the pre-A16 clamp"
+        },
+        "reduce_exactness": {
+          "metric": "last_all_exact_integer_row_sum",
+          "expected_boundary": 2048,
+          "n_terms": 8,
+          "last_all_exact": 2048,
+          "first_wrong": {
+            "target": 2049,
+            "got": 2050.0
+          }
+        }
+      },
+      "status": "ok"
+    }
+  ],
+  "findings": []
+}
