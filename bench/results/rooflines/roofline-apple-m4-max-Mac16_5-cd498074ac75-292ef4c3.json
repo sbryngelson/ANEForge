@@ -1,0 +1,3114 @@
+{
+  "suite": "roofline",
+  "schema_version": 2,
+  "contributor": "eaglstun",
+  "machine": {
+    "hardware": {
+      "model_identifier": "Mac16,5",
+      "chip": "Apple M4 Max",
+      "physical_cpu": 16,
+      "p_cores": 12,
+      "e_cores": 4,
+      "gpu_cores": 40,
+      "memory_architecture": "unified",
+      "ram_gb": 64,
+      "ram_bytes": 68719476736,
+      "ane_rated_tops": 38.0
+    },
+    "hardware_hash": "cd498074ac75",
+    "environment": {
+      "model_name": "MacBook Pro",
+      "macos_version": "27.2.1",
+      "macos_build": "26B131",
+      "aneforge_version": "0+unknown",
+      "aneforge_git": {
+        "commit": "899513fe688bef24191f5c269cd38cb709f331dd",
+        "short": "899513fe688b",
+        "branch": "main",
+        "dirty": false,
+        "main": {
+          "ref": "origin/main",
+          "canonical": false,
+          "merge_base": "899513fe688bef24191f5c269cd38cb709f331dd",
+          "merge_base_short": "899513fe688b",
+          "commits_ahead": 0,
+          "commits_behind": 0
+        }
+      },
+      "power": {
+        "source": "ac",
+        "is_laptop": true,
+        "energy_mode": {
+          "mode": "automatic",
+          "raw": 0,
+          "key": "powermode"
+        },
+        "battery_pct": 100,
+        "battery_state": "charged"
+      },
+      "gpu_wired_limit_mb": 0,
+      "thermal_state": "nominal",
+      "have_sudo": true,
+      "timestamp_utc": "2026-12-17T03:58:43Z",
+      "sudo_authorized": true
+    },
+    "run_id": "292ef4c3"
+  },
+  "numeric_cliffs": {
+    "plane": "numeric",
+    "matmul_saturation": {
+      "metric": "output_magnitude_inf_cliff",
+      "expected": 32752,
+      "by_K": [
+        {
+          "cliff": 32758.8,
+          "K": 4,
+          "expected": 32752
+        },
+        {
+          "cliff": 32758.8,
+          "K": 8,
+          "expected": 32752
+        },
+        {
+          "cliff": 32758.8,
+          "K": 32,
+          "expected": 32752
+        },
+        {
+          "cliff": 32758.8,
+          "K": 64,
+          "expected": 32752
+        },
+        {
+          "cliff": 32758.8,
+          "K": 128,
+          "expected": 32752
+        }
+      ]
+    },
+    "slice_saturation": {
+      "metric": "sliced_value_inf_cliff",
+      "cliff": null,
+      "note": "still finite at hi=60000 (no cliff in range)",
+      "expected_pre_a16": 4094,
+      "interpretation": "None == exact (A16/M5); a number == the pre-A16 clamp"
+    },
+    "reduce_exactness": {
+      "metric": "last_all_exact_integer_row_sum",
+      "expected_boundary": 2048,
+      "n_terms": 8,
+      "last_all_exact": 2048,
+      "first_wrong": {
+        "target": 2049,
+        "got": 2050.0
+      }
+    }
+  },
+  "perf_rooflines": [
+    {
+      "script": "device_saturation_sweep.py",
+      "result_file": "device_saturation_sweep_results.json",
+      "returncode": 0,
+      "seconds": 193.0,
+      "summary": {
+        "gemm": [
+          {
+            "N": 512,
+            "gflop": 0.268435456,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 0.195707892999053,
+                "gflops": 1371.6128250448178,
+                "relerr": 4.02862352015542e-07,
+                "power": {
+                  "active_pkg_W": 7.7265,
+                  "active_pkg_cv_pct": 4.218489394172007,
+                  "iter_ms": 0.10641201679750784,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 2.0,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 7738.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 2522.6047215213266,
+                  "perf_per_W": 326.4873774052063
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 0.2571661025285721,
+                "gflops": 1043.8213021102806,
+                "relerr": 0.0003590542849354676,
+                "power": {
+                  "active_pkg_W": 14.045,
+                  "active_pkg_cv_pct": 51.31324539347436,
+                  "iter_ms": 0.1391429506294787,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 11740.0,
+                  "cpu_active_mW": 2715.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "loaded-package CV 51% (>35%) - sub-ms op vs sampler, low confidence",
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 1929.2062931367038,
+                  "perf_per_W": 137.35893863557877
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 0.1732921227812767,
+                "gflops": 1549.0343801651613,
+                "relerr": 0.00257800397023792,
+                "power": {
+                  "active_pkg_W": 6.254,
+                  "active_pkg_cv_pct": 9.151820141620755,
+                  "iter_ms": 0.14556875773930691,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 2048.5,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 4217.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 1844.0457977990718,
+                  "perf_per_W": 294.8586181322469
+                }
+              }
+            }
+          },
+          {
+            "N": 1024,
+            "gflop": 2.147483648,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 0.6885000038892031,
+                "gflops": 3119.0757238479027,
+                "relerr": 5.722301498664084e-07,
+                "power": {
+                  "active_pkg_W": 8.8555,
+                  "active_pkg_cv_pct": 5.107881921683773,
+                  "iter_ms": 0.6959297925340139,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 2.0,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 8873.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 3085.7762823755543,
+                  "perf_per_W": 348.45872987132907
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 0.9539579041302204,
+                "gflops": 2251.130410159961,
+                "relerr": 0.00035907137743485055,
+                "power": {
+                  "active_pkg_W": 26.0,
+                  "active_pkg_cv_pct": 53.571212019576485,
+                  "iter_ms": 0.3249971962105346,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 24965.0,
+                  "cpu_active_mW": 1421.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "loaded-package CV 54% (>35%) - sub-ms op vs sampler, low confidence",
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 6607.698998759519,
+                  "perf_per_W": 254.14226918305843
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 0.39616692811250687,
+                "gflops": 5420.653506418233,
+                "relerr": 0.005528352999597525,
+                "power": {
+                  "active_pkg_W": 7.3525,
+                  "active_pkg_cv_pct": 5.604776924107928,
+                  "iter_ms": 0.40165348384274513,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 4450.5,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 2921.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 5346.60779598959,
+                  "perf_per_W": 727.1822911920558
+                }
+              }
+            }
+          },
+          {
+            "N": 2048,
+            "gflop": 17.179869184,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 4.953915951773524,
+                "gflops": 3467.937153404778,
+                "relerr": 8.104781892704287e-07,
+                "power": {
+                  "active_pkg_W": 8.4175,
+                  "active_pkg_cv_pct": 4.205097456187338,
+                  "iter_ms": 5.00892852926079,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 2.0,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 8431.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 3429.849135127384,
+                  "perf_per_W": 407.46648471961794
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 1.3548750430345535,
+                "gflops": 12680.039589128266,
+                "relerr": 0.00035899781501474325,
+                "power": {
+                  "active_pkg_W": 47.983,
+                  "active_pkg_cv_pct": 0.885670202624533,
+                  "iter_ms": 1.378208265567969,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 47376.5,
+                  "cpu_active_mW": 509.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 12465.365078129218,
+                  "perf_per_W": 259.7871137304716
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 1.9775419495999813,
+                "gflops": 8687.486597932933,
+                "relerr": 0.012131920427695623,
+                "power": {
+                  "active_pkg_W": 8.5145,
+                  "active_pkg_cv_pct": 7.037497733385554,
+                  "iter_ms": 2.021391938960156,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 6202.5,
+                  "gpu_active_mW": 23.0,
+                  "cpu_active_mW": 2276.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 8499.029234695408,
+                  "perf_per_W": 998.1830095361335
+                }
+              }
+            }
+          },
+          {
+            "N": 4096,
+            "gflop": 137.438953472,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 40.42583401314914,
+                "gflops": 3399.780284738116,
+                "relerr": 1.1466816734815383e-06,
+                "power": {
+                  "active_pkg_W": 8.698,
+                  "active_pkg_cv_pct": 3.4425463793869895,
+                  "iter_ms": 41.12667227925088,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 4.0,
+                  "gpu_active_mW": 1.5,
+                  "cpu_active_mW": 8700.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 3341.844741018357,
+                  "perf_per_W": 384.20840894669544
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 9.369374951347709,
+                "gflops": 14668.956487031242,
+                "relerr": 0.00035976321323788143,
+                "power": {
+                  "active_pkg_W": 58.801,
+                  "active_pkg_cv_pct": 1.1869300167808932,
+                  "iter_ms": 9.396624632409491,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 58780.5,
+                  "cpu_active_mW": 61.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 14626.417341176455,
+                  "perf_per_W": 248.7443638913701
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 20.65770816989243,
+                "gflops": 6653.155923284382,
+                "relerr": 0.027237621125542212,
+                "power": {
+                  "active_pkg_W": 6.002,
+                  "active_pkg_cv_pct": 7.425926226574835,
+                  "iter_ms": 20.883360088976353,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 5268.0,
+                  "gpu_active_mW": 7.0,
+                  "cpu_active_mW": 729.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 6581.266275466349,
+                  "perf_per_W": 1096.512208508222
+                }
+              }
+            }
+          }
+        ],
+        "conv": [
+          {
+            "C": 64,
+            "B": 8,
+            "HxW": "64x64",
+            "gflop": 2.415919104,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 30.992374988272786,
+                "gflops": 9.744006005163206,
+                "relerr": 0.0,
+                "note": "B=1 timed, per-element GFLOP/s",
+                "power": {
+                  "active_pkg_W": 6.821,
+                  "active_pkg_cv_pct": 6.590002128091981,
+                  "iter_ms": 251.48021076422407,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 4.0,
+                  "gpu_active_mW": 14.0,
+                  "cpu_active_mW": 6795.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 9.606796084106401,
+                  "perf_per_W": 1.4084146142950302
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 1.1963751167058945,
+                "gflops": 2019.3658914036964,
+                "relerr": 0.0003588124924798568,
+                "power": {
+                  "active_pkg_W": 30.438,
+                  "active_pkg_cv_pct": 8.783477943517875,
+                  "iter_ms": 0.37325660063742594,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 29033.0,
+                  "cpu_active_mW": 1218.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 6472.542213250171,
+                  "perf_per_W": 212.6467643488459
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 0.5051251500844955,
+                "gflops": 4782.812939715778,
+                "relerr": 0.0003671660721200674,
+                "power": {
+                  "active_pkg_W": 7.758,
+                  "active_pkg_cv_pct": 6.255980154057693,
+                  "iter_ms": 0.5060459091214535,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 4118.0,
+                  "gpu_active_mW": 13.0,
+                  "cpu_active_mW": 3657.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 4774.110531185357,
+                  "perf_per_W": 615.3790321197934
+                }
+              }
+            }
+          },
+          {
+            "C": 128,
+            "B": 8,
+            "HxW": "64x64",
+            "gflop": 9.663676416,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 121.55716703273356,
+                "gflops": 9.937378284529403,
+                "relerr": 0.0,
+                "note": "B=1 timed, per-element GFLOP/s",
+                "power": {
+                  "active_pkg_W": 6.7385,
+                  "active_pkg_cv_pct": 6.341614049570925,
+                  "iter_ms": 983.8965499773622,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 6737.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 9.821841957086184,
+                  "perf_per_W": 1.4575709663999679
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 0.7576248608529568,
+                "gflops": 12755.226122226695,
+                "relerr": 0.007292259411902997,
+                "power": {
+                  "active_pkg_W": 18.1435,
+                  "active_pkg_cv_pct": 4.8987052373639015,
+                  "iter_ms": 0.695890255123047,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 2.0,
+                  "gpu_active_mW": 17186.0,
+                  "cpu_active_mW": 781.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 13886.782211501542,
+                  "perf_per_W": 765.3860727809707
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 1.3978749047964811,
+                "gflops": 6913.119609516812,
+                "relerr": 0.00037520404231831814,
+                "power": {
+                  "active_pkg_W": 8.824,
+                  "active_pkg_cv_pct": 6.311188998575916,
+                  "iter_ms": 1.2112771036486263,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 5967.5,
+                  "gpu_active_mW": 10.0,
+                  "cpu_active_mW": 3102.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 7978.088900459635,
+                  "perf_per_W": 904.1351881753893
+                }
+              }
+            }
+          },
+          {
+            "C": 256,
+            "B": 4,
+            "HxW": "64x64",
+            "gflop": 19.327352832,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 489.4055831246078,
+                "gflops": 9.872871039090215,
+                "relerr": 0.0,
+                "note": "B=1 timed, per-element GFLOP/s",
+                "power": {
+                  "active_pkg_W": 7.059,
+                  "active_pkg_cv_pct": 6.406075690456438,
+                  "iter_ms": 2000.490750030925,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 1.0,
+                  "gpu_active_mW": 11.0,
+                  "cpu_active_mW": 7008.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 9.661305772946575,
+                  "perf_per_W": 1.368650768231559
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 1.0305831674486399,
+                "gflops": 18753.80216023487,
+                "relerr": 0.007301810779891001,
+                "power": {
+                  "active_pkg_W": 20.3255,
+                  "active_pkg_cv_pct": 2.5142562953878467,
+                  "iter_ms": 0.9347631810138882,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 19525.0,
+                  "cpu_active_mW": 747.5,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 20676.202512637094,
+                  "perf_per_W": 1017.2543117087939
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 1.7906250432133675,
+                "gflops": 10793.634828940001,
+                "relerr": 0.0003900783744201333,
+                "power": {
+                  "active_pkg_W": 9.5845,
+                  "active_pkg_cv_pct": 4.963838096159414,
+                  "iter_ms": 1.796408963855356,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 7152.5,
+                  "gpu_active_mW": 13.0,
+                  "cpu_active_mW": 2454.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 10758.882426483044,
+                  "perf_per_W": 1122.5293365833422
+                }
+              }
+            }
+          },
+          {
+            "C": 512,
+            "B": 2,
+            "HxW": "64x64",
+            "gflop": 38.654705664,
+            "devices": {
+              "CPU": {
+                "dtype": "fp32",
+                "lat_ms": 1942.744166823104,
+                "gflops": 9.948480691415632,
+                "relerr": 0.0,
+                "note": "B=1 timed, per-element GFLOP/s",
+                "power": {
+                  "active_pkg_W": 6.952,
+                  "active_pkg_cv_pct": 4.311031049520626,
+                  "iter_ms": 3923.5673749353737,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 33.5,
+                  "cpu_active_mW": 6933.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 9.851928607352306,
+                  "perf_per_W": 1.417135875626051
+                }
+              },
+              "GPU": {
+                "dtype": "fp16",
+                "lat_ms": 1.273707952350378,
+                "gflops": 30348.170153660678,
+                "relerr": 0.007389426753145333,
+                "power": {
+                  "active_pkg_W": 38.657,
+                  "active_pkg_cv_pct": 2.322994702562048,
+                  "iter_ms": 1.2774006083113059,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 0.0,
+                  "gpu_active_mW": 38025.5,
+                  "cpu_active_mW": 822.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 30260.440939589524,
+                  "perf_per_W": 782.7933088338341
+                }
+              },
+              "ANE": {
+                "dtype": "fp16",
+                "lat_ms": 2.7526249177753925,
+                "gflops": 14042.852483962775,
+                "relerr": 0.0004190581983637057,
+                "power": {
+                  "active_pkg_W": 10.778,
+                  "active_pkg_cv_pct": 2.4134701073363614,
+                  "iter_ms": 2.7947508460545465,
+                  "n_pm_samples": 8,
+                  "ane_active_mW": 9244.0,
+                  "gpu_active_mW": 0.0,
+                  "cpu_active_mW": 1521.0,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gflops_sustained": 13831.181308548588,
+                  "perf_per_W": 1283.2790228751705
+                }
+              }
+            }
+          }
+        ],
+        "peaks": {
+          "gemm": {
+            "CPU": {
+              "peak_gflops": 3467.937153404778,
+              "peak_gflops_size": 2048,
+              "peak_gflops_relerr": 8.104781892704287e-07,
+              "peak_perf_per_W": 407.46648471961794,
+              "peak_perf_per_W_size": 2048,
+              "peak_perf_per_W_rail": null
+            },
+            "GPU": {
+              "peak_gflops": 14668.956487031242,
+              "peak_gflops_size": 4096,
+              "peak_gflops_relerr": 0.00035976321323788143,
+              "peak_perf_per_W": 259.7871137304716,
+              "peak_perf_per_W_size": 2048,
+              "peak_perf_per_W_rail": null
+            },
+            "ANE": {
+              "peak_gflops": 8687.486597932933,
+              "peak_gflops_size": 2048,
+              "peak_gflops_relerr": 0.012131920427695623,
+              "peak_perf_per_W": 1096.512208508222,
+              "peak_perf_per_W_size": 4096,
+              "peak_perf_per_W_rail": null
+            }
+          },
+          "conv": {
+            "CPU": {
+              "peak_gflops": 9.948480691415632,
+              "peak_gflops_size": 512,
+              "peak_gflops_relerr": 0.0,
+              "peak_perf_per_W": 1.4575709663999679,
+              "peak_perf_per_W_size": 128,
+              "peak_perf_per_W_rail": null
+            },
+            "GPU": {
+              "peak_gflops": 30348.170153660678,
+              "peak_gflops_size": 512,
+              "peak_gflops_relerr": 0.007389426753145333,
+              "peak_perf_per_W": 1017.2543117087939,
+              "peak_perf_per_W_size": 256,
+              "peak_perf_per_W_rail": null
+            },
+            "ANE": {
+              "peak_gflops": 14042.852483962775,
+              "peak_gflops_size": 512,
+              "peak_gflops_relerr": 0.0004190581983637057,
+              "peak_perf_per_W": 1283.2790228751705,
+              "peak_perf_per_W_size": 512,
+              "peak_perf_per_W_rail": null
+            }
+          }
+        },
+        "meta": {
+          "backends": {
+            "ane": true,
+            "mlx": true,
+            "sudo": true
+          },
+          "gemm_ns": [
+            512,
+            1024,
+            2048,
+            4096
+          ],
+          "conv_configs": [
+            [
+              64,
+              8
+            ],
+            [
+              128,
+              8
+            ],
+            [
+              256,
+              4
+            ],
+            [
+              512,
+              2
+            ]
+          ],
+          "conv_spatial": 64,
+          "power_window_s": 2.5,
+          "reps": 8,
+          "idle_mW": {
+            "ane": 0.0,
+            "cpu": 926.5,
+            "gpu": 15.0
+          },
+          "idle_pkg_mW": 953.0,
+          "ane_power_source": "powermetrics"
+        }
+      }
+    },
+    {
+      "script": "device_bandwidth_roofline.py",
+      "result_file": "device_bandwidth_roofline_results.json",
+      "returncode": 0,
+      "seconds": 93.7,
+      "summary": {
+        "backends": {
+          "ane": true,
+          "mlx": true,
+          "sudo": true
+        },
+        "window_s": 2.0,
+        "pm_interval_ms": 500,
+        "sizes": [
+          1048576,
+          8388608,
+          33554432
+        ],
+        "idle_mW": {
+          "ane": 0.0,
+          "cpu": 900.5,
+          "gpu": 15.0
+        },
+        "idle_pkg_mW": 923.0,
+        "results": {
+          "roofline": {
+            "streaming (relu / x*2)": {
+              "byte_factor": 2,
+              "sizes": [
+                {
+                  "nelem": 1048576,
+                  "shape": [
+                    256,
+                    4096
+                  ],
+                  "gpu_gbps": 33.87062832345036,
+                  "gpu_lat_ms": 0.12383307330310345,
+                  "gpu_relerr": 0.00020780100009547931,
+                  "ane_gbps": 15.582594408660789,
+                  "ane_lat_ms": 0.26916596107184887,
+                  "ane_relerr": 0.00020780100009547931,
+                  "cpu_gbps": 131.24192967763594,
+                  "cpu_lat_ms": 0.0639171339571476
+                },
+                {
+                  "nelem": 8388608,
+                  "shape": [
+                    2048,
+                    4096
+                  ],
+                  "gpu_gbps": 134.8244361787764,
+                  "gpu_lat_ms": 0.24887500330805779,
+                  "gpu_relerr": 0.0002076195011741424,
+                  "ane_gbps": 21.2571627430644,
+                  "ane_lat_ms": 1.5785000286996365,
+                  "ane_relerr": 0.0002076195011741424,
+                  "cpu_gbps": 119.81054144821286,
+                  "cpu_lat_ms": 0.5601248703896999
+                },
+                {
+                  "nelem": 33554432,
+                  "shape": [
+                    8192,
+                    4096
+                  ],
+                  "gpu_gbps": 310.899286745471,
+                  "gpu_lat_ms": 0.43170806020498276,
+                  "gpu_relerr": 0.0002077222359444885,
+                  "ane_gbps": 23.227754850334716,
+                  "ane_lat_ms": 5.778334103524685,
+                  "ane_relerr": 0.0002077222359444885,
+                  "cpu_gbps": 118.95881811133023,
+                  "cpu_lat_ms": 2.256541047245264
+                }
+              ],
+              "peak": {
+                "ane": {
+                  "gbps": 23.227754850334716,
+                  "at_nelem": 33554432
+                },
+                "gpu": {
+                  "gbps": 310.899286745471,
+                  "at_nelem": 33554432
+                },
+                "cpu": {
+                  "gbps": 131.24192967763594,
+                  "at_nelem": 1048576
+                }
+              },
+              "power": {
+                "ane": {
+                  "iter_ms": 6.0531697404432165,
+                  "iters": 705,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 541.5,
+                  "ane_active_mW": 541.5,
+                  "cpu_loaded_mW": 5728.5,
+                  "cpu_active_mW": 4828.0,
+                  "gpu_loaded_mW": 29.0,
+                  "gpu_active_mW": 14.0,
+                  "loaded_pkg_W": 6.2875,
+                  "active_pkg_W": 5.3645,
+                  "active_pkg_mean_W": 5.35675,
+                  "active_pkg_min_W": 4.609,
+                  "active_pkg_p90_W": 5.932,
+                  "active_pkg_cv_pct": 8.592824581051485,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 22.17313139316865,
+                  "gbps_per_W": 4.133308116910924
+                },
+                "gpu": {
+                  "iter_ms": 0.4207713612993653,
+                  "iters": 10141,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 2.0,
+                  "ane_active_mW": 2.0,
+                  "cpu_loaded_mW": 2186.5,
+                  "cpu_active_mW": 1286.0,
+                  "gpu_loaded_mW": 18388.5,
+                  "gpu_active_mW": 18373.5,
+                  "loaded_pkg_W": 20.234,
+                  "active_pkg_W": 19.311,
+                  "active_pkg_mean_W": 19.32375,
+                  "active_pkg_min_W": 9.095,
+                  "active_pkg_p90_W": 23.4115,
+                  "active_pkg_cv_pct": 26.311348122257655,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 318.98018816092474,
+                  "gbps_per_W": 16.51805645284681
+                },
+                "cpu": {
+                  "iter_ms": 2.3073698788118167,
+                  "iters": 1855,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 0.0,
+                  "ane_active_mW": 0.0,
+                  "cpu_loaded_mW": 7004.5,
+                  "cpu_active_mW": 6104.0,
+                  "gpu_loaded_mW": 20.5,
+                  "gpu_active_mW": 5.5,
+                  "loaded_pkg_W": 7.0205,
+                  "active_pkg_W": 6.0975,
+                  "active_pkg_mean_W": 6.311125,
+                  "active_pkg_min_W": 5.862,
+                  "active_pkg_p90_W": 6.8759,
+                  "active_pkg_cv_pct": 6.226214711573472,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 116.3382856233831,
+                  "gbps_per_W": 19.079669638931218
+                }
+              }
+            },
+            "gelu (light compute)": {
+              "byte_factor": 2,
+              "sizes": [
+                {
+                  "nelem": 1048576,
+                  "shape": [
+                    256,
+                    4096
+                  ],
+                  "gpu_gbps": 16.402701832795195,
+                  "gpu_lat_ms": 0.25570811703801155,
+                  "gpu_relerr": 0.00044965508353697175,
+                  "ane_gbps": 15.947915467012859,
+                  "ane_lat_ms": 0.2630001399666071,
+                  "ane_relerr": 0.0023991258399848753,
+                  "cpu_gbps": 167.77244500048414,
+                  "cpu_lat_ms": 0.049999915063381195
+                },
+                {
+                  "nelem": 8388608,
+                  "shape": [
+                    2048,
+                    4096
+                  ],
+                  "gpu_gbps": 85.70734595466843,
+                  "gpu_lat_ms": 0.3915000706911087,
+                  "gpu_relerr": 0.0004494759449517036,
+                  "ane_gbps": 20.712088487758074,
+                  "ane_lat_ms": 1.620040973648429,
+                  "ane_relerr": 0.0024010734360187438,
+                  "cpu_gbps": 158.6029314522974,
+                  "cpu_lat_ms": 0.4231249913573265
+                },
+                {
+                  "nelem": 33554432,
+                  "shape": [
+                    8192,
+                    4096
+                  ],
+                  "gpu_gbps": 82.10290498906647,
+                  "gpu_lat_ms": 1.6347500495612621,
+                  "gpu_relerr": 0.00044955035179581004,
+                  "ane_gbps": 22.941895358151488,
+                  "ane_lat_ms": 5.850333021953702,
+                  "ane_relerr": 0.002402333254135391,
+                  "cpu_gbps": 154.10719006531048,
+                  "cpu_lat_ms": 1.7418749630451202
+                }
+              ],
+              "peak": {
+                "ane": {
+                  "gbps": 22.941895358151488,
+                  "at_nelem": 33554432
+                },
+                "gpu": {
+                  "gbps": 85.70734595466843,
+                  "at_nelem": 8388608
+                },
+                "cpu": {
+                  "gbps": 167.77244500048414,
+                  "at_nelem": 1048576
+                }
+              },
+              "power": {
+                "ane": {
+                  "iter_ms": 6.1348061337185165,
+                  "iters": 697,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 538.5,
+                  "ane_active_mW": 538.5,
+                  "cpu_loaded_mW": 5301.5,
+                  "cpu_active_mW": 4401.0,
+                  "gpu_loaded_mW": 12.5,
+                  "gpu_active_mW": 0.0,
+                  "loaded_pkg_W": 5.828,
+                  "active_pkg_W": 4.905,
+                  "active_pkg_mean_W": 5.005375,
+                  "active_pkg_min_W": 4.378,
+                  "active_pkg_p90_W": 5.718,
+                  "active_pkg_cv_pct": 8.94277972044707,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 21.878071625165767,
+                  "gbps_per_W": 4.460361187597505
+                },
+                "gpu": {
+                  "iter_ms": 1.674215632321815,
+                  "iters": 2546,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 2.0,
+                  "ane_active_mW": 2.0,
+                  "cpu_loaded_mW": 1728.5,
+                  "cpu_active_mW": 828.0,
+                  "gpu_loaded_mW": 28190.5,
+                  "gpu_active_mW": 28175.5,
+                  "loaded_pkg_W": 29.5575,
+                  "active_pkg_W": 28.6345,
+                  "active_pkg_mean_W": 28.955125,
+                  "active_pkg_min_W": 28.2,
+                  "active_pkg_p90_W": 29.8287,
+                  "active_pkg_cv_pct": 2.1549581668289868,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 80.167527652257,
+                  "gbps_per_W": 2.7996831672373186
+                },
+                "cpu": {
+                  "iter_ms": 1.8185081128443703,
+                  "iters": 2347,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 0.0,
+                  "ane_active_mW": 0.0,
+                  "cpu_loaded_mW": 7119.5,
+                  "cpu_active_mW": 6219.0,
+                  "gpu_loaded_mW": 27.0,
+                  "gpu_active_mW": 12.0,
+                  "loaded_pkg_W": 7.14,
+                  "active_pkg_W": 6.217,
+                  "active_pkg_mean_W": 6.368375,
+                  "active_pkg_min_W": 5.911,
+                  "active_pkg_p90_W": 6.9307,
+                  "active_pkg_cv_pct": 5.529770074495289,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 147.61300986451687,
+                  "gbps_per_W": 23.743446978368485
+                }
+              }
+            },
+            "reduction (sum)": {
+              "byte_factor": 1,
+              "sizes": [
+                {
+                  "nelem": 1048576,
+                  "shape": [
+                    256,
+                    4096
+                  ],
+                  "gpu_gbps": 14.027764071436122,
+                  "gpu_lat_ms": 0.14950009062886238,
+                  "gpu_relerr": 0.0008662560456038064,
+                  "ane_gbps": 11.575799768593214,
+                  "ane_lat_ms": 0.18116692081093788,
+                  "ane_relerr": 0.0008079179874948665,
+                  "cpu_gbps": 38.24583137193213,
+                  "cpu_lat_ms": 0.10966695845127106
+                },
+                {
+                  "nelem": 8388608,
+                  "shape": [
+                    2048,
+                    4096
+                  ],
+                  "gpu_gbps": 78.68946331680495,
+                  "gpu_lat_ms": 0.21320790983736515,
+                  "gpu_relerr": 0.0008213662302940075,
+                  "ane_gbps": 20.63407486127601,
+                  "ane_lat_ms": 0.8130830246955156,
+                  "ane_relerr": 0.0008071717711200484,
+                  "cpu_gbps": 37.953934435327064,
+                  "cpu_lat_ms": 0.8840830996632576
+                },
+                {
+                  "nelem": 33554432,
+                  "shape": [
+                    8192,
+                    4096
+                  ],
+                  "gpu_gbps": 138.32145558713322,
+                  "gpu_lat_ms": 0.4851659759879112,
+                  "gpu_relerr": 0.0008194761396582728,
+                  "ane_gbps": 20.957871276367943,
+                  "ane_lat_ms": 3.2020839862525463,
+                  "ane_relerr": 0.0007975342563257649,
+                  "cpu_gbps": 37.645649427644216,
+                  "cpu_lat_ms": 3.5652918741106987
+                }
+              ],
+              "peak": {
+                "ane": {
+                  "gbps": 20.957871276367943,
+                  "at_nelem": 33554432
+                },
+                "gpu": {
+                  "gbps": 138.32145558713322,
+                  "at_nelem": 33554432
+                },
+                "cpu": {
+                  "gbps": 38.24583137193213,
+                  "at_nelem": 1048576
+                }
+              },
+              "power": {
+                "ane": {
+                  "iter_ms": 3.368476350154919,
+                  "iters": 1265,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 671.5,
+                  "ane_active_mW": 671.5,
+                  "cpu_loaded_mW": 4552.0,
+                  "cpu_active_mW": 3651.5,
+                  "gpu_loaded_mW": 20.0,
+                  "gpu_active_mW": 5.0,
+                  "loaded_pkg_W": 5.259,
+                  "active_pkg_W": 4.336,
+                  "active_pkg_mean_W": 4.363875,
+                  "active_pkg_min_W": 3.717,
+                  "active_pkg_p90_W": 5.1375,
+                  "active_pkg_cv_pct": 10.857250105997553,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 19.922616941310455,
+                  "gbps_per_W": 4.594699479084515
+                },
+                "gpu": {
+                  "iter_ms": 0.27174110781890604,
+                  "iters": 15702,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 1.0,
+                  "ane_active_mW": 1.0,
+                  "cpu_loaded_mW": 2245.0,
+                  "cpu_active_mW": 1344.5,
+                  "gpu_loaded_mW": 24543.0,
+                  "gpu_active_mW": 24528.0,
+                  "loaded_pkg_W": 26.8805,
+                  "active_pkg_W": 25.9575,
+                  "active_pkg_mean_W": 25.14175,
+                  "active_pkg_min_W": 18.123,
+                  "active_pkg_p90_W": 26.7035,
+                  "active_pkg_cv_pct": 10.334550870964113,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 246.95882245656682,
+                  "gbps_per_W": 9.513967926671167
+                },
+                "cpu": {
+                  "iter_ms": 3.657021440170093,
+                  "iters": 1168,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 0.0,
+                  "ane_active_mW": 0.0,
+                  "cpu_loaded_mW": 9350.0,
+                  "cpu_active_mW": 8449.5,
+                  "gpu_loaded_mW": 30.0,
+                  "gpu_active_mW": 15.0,
+                  "loaded_pkg_W": 9.3835,
+                  "active_pkg_W": 8.4605,
+                  "active_pkg_mean_W": 8.47825,
+                  "active_pkg_min_W": 7.965,
+                  "active_pkg_p90_W": 8.853200000000001,
+                  "active_pkg_cv_pct": 2.9892705959815533,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 36.7013784840587,
+                  "gbps_per_W": 4.33796802601013
+                }
+              }
+            },
+            "softmax": {
+              "byte_factor": 2,
+              "sizes": [
+                {
+                  "nelem": 1048576,
+                  "shape": [
+                    256,
+                    4096
+                  ],
+                  "gpu_gbps": 29.817264482061017,
+                  "gpu_lat_ms": 0.14066696166992188,
+                  "gpu_relerr": 0.000765722916952702,
+                  "ane_gbps": 9.359670402597198,
+                  "ane_lat_ms": 0.44812518171966076,
+                  "ane_relerr": 0.0010256527550328975,
+                  "cpu_gbps": 4.995945705161689,
+                  "cpu_lat_ms": 1.6790830995887518
+                },
+                {
+                  "nelem": 8388608,
+                  "shape": [
+                    2048,
+                    4096
+                  ],
+                  "gpu_gbps": 110.40652906186241,
+                  "gpu_lat_ms": 0.3039170987904072,
+                  "gpu_relerr": 0.000769181687257938,
+                  "ane_gbps": 12.55662196386617,
+                  "ane_lat_ms": 2.6722499169409275,
+                  "ane_relerr": 0.0010581700214666815,
+                  "cpu_gbps": 4.927018093186003,
+                  "cpu_lat_ms": 13.620584039017558
+                },
+                {
+                  "nelem": 33554432,
+                  "shape": [
+                    8192,
+                    4096
+                  ],
+                  "gpu_gbps": 337.37217599292995,
+                  "gpu_lat_ms": 0.3978328313678503,
+                  "gpu_relerr": 0.0007702929852601435,
+                  "ane_gbps": 13.202880881600768,
+                  "ane_lat_ms": 10.165791027247906,
+                  "ane_relerr": 0.0010593247864413157,
+                  "cpu_gbps": 4.916486635980784,
+                  "cpu_lat_ms": 54.59904111921787
+                }
+              ],
+              "peak": {
+                "ane": {
+                  "gbps": 13.202880881600768,
+                  "at_nelem": 33554432
+                },
+                "gpu": {
+                  "gbps": 337.37217599292995,
+                  "at_nelem": 33554432
+                },
+                "cpu": {
+                  "gbps": 4.995945705161689,
+                  "at_nelem": 1048576
+                }
+              },
+              "power": {
+                "ane": {
+                  "iter_ms": 10.445375816654597,
+                  "iters": 408,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 832.5,
+                  "ane_active_mW": 832.5,
+                  "cpu_loaded_mW": 3799.0,
+                  "cpu_active_mW": 2898.5,
+                  "gpu_loaded_mW": 33.0,
+                  "gpu_active_mW": 18.0,
+                  "loaded_pkg_W": 4.638,
+                  "active_pkg_W": 3.715,
+                  "active_pkg_mean_W": 3.69775,
+                  "active_pkg_min_W": 3.022,
+                  "active_pkg_p90_W": 4.4156,
+                  "active_pkg_cv_pct": 11.458692067020333,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 12.84948769253443,
+                  "gbps_per_W": 3.45881229947091
+                },
+                "gpu": {
+                  "iter_ms": 0.4257989206436784,
+                  "iters": 10006,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 2.0,
+                  "ane_active_mW": 2.0,
+                  "cpu_loaded_mW": 3276.5,
+                  "cpu_active_mW": 2376.0,
+                  "gpu_loaded_mW": 24596.0,
+                  "gpu_active_mW": 24581.0,
+                  "loaded_pkg_W": 27.887,
+                  "active_pkg_W": 26.964,
+                  "active_pkg_mean_W": 25.868875,
+                  "active_pkg_min_W": 19.16,
+                  "active_pkg_p90_W": 27.6504,
+                  "active_pkg_cv_pct": 10.013631573213672,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 315.2138755943854,
+                  "gbps_per_W": 11.69017488482367
+                },
+                "cpu": {
+                  "iter_ms": 55.67657901276532,
+                  "iters": 77,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 0.0,
+                  "ane_active_mW": 0.0,
+                  "cpu_loaded_mW": 8415.0,
+                  "cpu_active_mW": 7514.5,
+                  "gpu_loaded_mW": 30.5,
+                  "gpu_active_mW": 15.5,
+                  "loaded_pkg_W": 8.415,
+                  "active_pkg_W": 7.492,
+                  "active_pkg_mean_W": 7.554125,
+                  "active_pkg_min_W": 6.333,
+                  "active_pkg_p90_W": 8.8491,
+                  "active_pkg_cv_pct": 12.835218232574244,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 4.821335303996571,
+                  "gbps_per_W": 0.6435311404159866
+                }
+              }
+            },
+            "layer_norm": {
+              "byte_factor": 2,
+              "sizes": [
+                {
+                  "nelem": 1048576,
+                  "shape": [
+                    256,
+                    4096
+                  ],
+                  "gpu_gbps": 11.69280961307742,
+                  "gpu_lat_ms": 0.35870797000825405,
+                  "gpu_relerr": 0.0005968125265029539,
+                  "ane_gbps": 9.18459979987559,
+                  "ane_lat_ms": 0.4566670395433903,
+                  "ane_relerr": 0.000663225738513468,
+                  "cpu_gbps": 9.829919262364195,
+                  "cpu_lat_ms": 0.8533750660717487
+                },
+                {
+                  "nelem": 8388608,
+                  "shape": [
+                    2048,
+                    4096
+                  ],
+                  "gpu_gbps": 77.47786822078591,
+                  "gpu_lat_ms": 0.4330840893089771,
+                  "gpu_relerr": 0.0005845394078983898,
+                  "ane_gbps": 11.458215360409229,
+                  "ane_lat_ms": 2.928416943177581,
+                  "ane_relerr": 0.0006625734839700961,
+                  "cpu_gbps": 9.31749332931035,
+                  "cpu_lat_ms": 7.202459033578634
+                },
+                {
+                  "nelem": 33554432,
+                  "shape": [
+                    8192,
+                    4096
+                  ],
+                  "gpu_gbps": 70.30787705558414,
+                  "gpu_lat_ms": 1.9089998677372932,
+                  "gpu_relerr": 0.0005816138554074149,
+                  "ane_gbps": 11.966274113703152,
+                  "ane_lat_ms": 11.21633406728506,
+                  "ane_relerr": 0.0006665678232216892,
+                  "cpu_gbps": 9.163600582679727,
+                  "cpu_lat_ms": 29.293666128069162
+                }
+              ],
+              "peak": {
+                "ane": {
+                  "gbps": 11.966274113703152,
+                  "at_nelem": 33554432
+                },
+                "gpu": {
+                  "gbps": 77.47786822078591,
+                  "at_nelem": 8388608
+                },
+                "cpu": {
+                  "gbps": 9.829919262364195,
+                  "at_nelem": 1048576
+                }
+              },
+              "power": {
+                "ane": {
+                  "iter_ms": 11.68430589459998,
+                  "iters": 369,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 915.0,
+                  "ane_active_mW": 915.0,
+                  "cpu_loaded_mW": 3581.5,
+                  "cpu_active_mW": 2681.0,
+                  "gpu_loaded_mW": 15.5,
+                  "gpu_active_mW": 0.5,
+                  "loaded_pkg_W": 4.5485,
+                  "active_pkg_W": 3.6255,
+                  "active_pkg_mean_W": 3.74225,
+                  "active_pkg_min_W": 2.884,
+                  "active_pkg_p90_W": 4.4540999999999995,
+                  "active_pkg_cv_pct": 14.608732346705116,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 11.487009088150463,
+                  "gbps_per_W": 3.1683930735486037
+                },
+                "gpu": {
+                  "iter_ms": 2.0584218952630406,
+                  "iters": 2072,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 2.0,
+                  "ane_active_mW": 2.0,
+                  "cpu_loaded_mW": 2001.5,
+                  "cpu_active_mW": 1101.0,
+                  "gpu_loaded_mW": 33693.5,
+                  "gpu_active_mW": 33678.5,
+                  "loaded_pkg_W": 35.689,
+                  "active_pkg_W": 34.766,
+                  "active_pkg_mean_W": 34.6905,
+                  "active_pkg_min_W": 2.696,
+                  "active_pkg_p90_W": 44.73029999999999,
+                  "active_pkg_cv_pct": 45.02862636779877,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "loaded-package CV 45% (>35%) - sub-ms op vs sampler, low confidence",
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 65.20418788241108,
+                  "gbps_per_W": 1.8755159604904528
+                },
+                "cpu": {
+                  "iter_ms": 30.091759097814872,
+                  "iters": 142,
+                  "n_pm_samples": 8,
+                  "ane_loaded_mW": 0.0,
+                  "ane_active_mW": 0.0,
+                  "cpu_loaded_mW": 7856.0,
+                  "cpu_active_mW": 6955.5,
+                  "gpu_loaded_mW": 21.0,
+                  "gpu_active_mW": 6.0,
+                  "loaded_pkg_W": 7.872,
+                  "active_pkg_W": 6.949,
+                  "active_pkg_mean_W": 7.078625,
+                  "active_pkg_min_W": 6.721,
+                  "active_pkg_p90_W": 7.471100000000001,
+                  "active_pkg_cv_pct": 4.073084211381188,
+                  "ane_power_source": "powermetrics",
+                  "flags": [
+                    "only 8 pm samples - short window, treat as indicative"
+                  ],
+                  "gbps_loop": 8.920563770547151,
+                  "gbps_per_W": 1.2837190632532955
+                }
+              }
+            }
+          },
+          "coverage": {
+            "rows": [
+              {
+                "op": "abs",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "add",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "adds",
+                "set": "_EMIT",
+                "class": "dispatch/latency-bound",
+                "where": "floor finding (CPU wins tiny)"
+              },
+              {
+                "op": "affine",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "atan",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "avg_pool",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "batch_norm",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "bmm",
+                "set": "_EMIT",
+                "class": "compute-bound",
+                "where": "saturation sweep (GEMM/conv peaks)"
+              },
+              {
+                "op": "bmm_w",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "cast",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "ceil",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "channel_layer_norm",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "clamped_relu",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "clip",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "concat",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "const_array",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "conv",
+                "set": "_EMIT",
+                "class": "compute-bound",
+                "where": "saturation sweep (GEMM/conv peaks)"
+              },
+              {
+                "op": "conv_transpose",
+                "set": "_EMIT",
+                "class": "compute-bound",
+                "where": "saturation sweep (GEMM/conv peaks)"
+              },
+              {
+                "op": "cos",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "crop",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "depth_to_space",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "dynamic_conv",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "einsum",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "elu",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "equal",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "erf",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "exp",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "exp2",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "expand_dims",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "flatten2d",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "floor",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "gelu",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "greater",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "greater_equal",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "group_norm",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "instance_norm",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "inverse",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "l2_norm",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "layer_norm",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "leaky_relu",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "less",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "less_equal",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "linear_activation",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "local_response_norm",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "log",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "logical_not",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "matmul",
+                "set": "_EMIT",
+                "class": "compute-bound",
+                "where": "saturation sweep (GEMM/conv peaks)"
+              },
+              {
+                "op": "max_pool",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "maximum",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "minimum",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "mul",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "muls",
+                "set": "_EMIT",
+                "class": "dispatch/latency-bound",
+                "where": "floor finding (CPU wins tiny)"
+              },
+              {
+                "op": "not_equal",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "pixel_shuffle",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "pixel_unshuffle",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "pow",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "prelu",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "real_div",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "reduce_l1_norm",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "reduce_log_sum",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "reduce_log_sum_exp",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "reduce_max",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "reduce_mean",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "reduce_min",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "reduce_sum",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "reduce_sum_square",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "relu",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "relu6",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "reshape",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "resize_bilinear",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "resize_nearest_neighbor",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "reverse",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "rms_norm",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "round",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "rsqrt",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "scaled_tanh",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "select",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "sigmoid",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "sigmoid_hard",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "sign",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "silu",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "sin",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "slice_by_size",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "softmax",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "softplus",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "softsign",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "space_to_depth",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "split",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "sqrt",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "square",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "squeeze",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "stack",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "sub",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "tanh",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "threshold",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "thresholded_relu",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "tile",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "transpose",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "upsample",
+                "set": "_EMIT",
+                "class": "bandwidth-bound",
+                "where": "THIS bandwidth roofline"
+              },
+              {
+                "op": "upsample_bilinear",
+                "set": "_EMIT",
+                "class": "UNCLASSIFIED",
+                "where": "!! add to a class"
+              },
+              {
+                "op": "argmax",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:worker-raceable",
+                "where": "bridge:worker (raceable silicon via persistent worker)"
+              },
+              {
+                "op": "batch_to_space",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "channel_to_space",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "cost_volume",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "cross_correlation",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "cross_product",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "dynamic_slice",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "flatten",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "fps",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "input_view",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "lrn",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "minmax_norm",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "radius_search",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "scaled_elementwise",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "sdpa",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:worker-raceable",
+                "where": "bridge:worker (raceable - covered as attention class)"
+              },
+              {
+                "op": "sort",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "space_to_batch",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "space_to_channel",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:subprocess-not-raceable",
+                "where": "subprocess-per-call: dispatch-bound ARTIFACT, NOT a fair speed race (needs a persistent worker to benchmark silicon)"
+              },
+              {
+                "op": "topk",
+                "set": "NETPLIST_OPS",
+                "class": "bridge:worker-raceable",
+                "where": "bridge:worker (raceable silicon via persistent worker)"
+              }
+            ],
+            "counts": {
+              "compute-bound": 4,
+              "bandwidth-bound": 44,
+              "dispatch/latency-bound": 2,
+              "bridge:worker-raceable": 3,
+              "bridge:subprocess-not-raceable": 16,
+              "UNCLASSIFIED": 50
+            },
+            "n_emit": 100,
+            "n_netplist": 19,
+            "worker_ops": [
+              "argmax",
+              "sdpa",
+              "topk"
+            ],
+            "a1_only_ops": [
+              "batch_to_space",
+              "channel_to_space",
+              "cost_volume",
+              "cross_correlation",
+              "cross_product",
+              "dynamic_slice",
+              "flatten",
+              "fps",
+              "input_view",
+              "lrn",
+              "minmax_norm",
+              "radius_search",
+              "scaled_elementwise",
+              "sort",
+              "space_to_batch",
+              "space_to_channel"
+            ],
+            "unclassified": [
+              "affine",
+              "atan",
+              "bmm_w",
+              "cast",
+              "ceil",
+              "channel_layer_norm",
+              "clamped_relu",
+              "const_array",
+              "crop",
+              "depth_to_space",
+              "dynamic_conv",
+              "einsum",
+              "equal",
+              "exp2",
+              "expand_dims",
+              "flatten2d",
+              "floor",
+              "greater",
+              "greater_equal",
+              "instance_norm",
+              "inverse",
+              "less",
+              "less_equal",
+              "linear_activation",
+              "local_response_norm",
+              "logical_not",
+              "not_equal",
+              "prelu",
+              "reduce_l1_norm",
+              "reduce_log_sum",
+              "reduce_log_sum_exp",
+              "reduce_sum_square",
+              "resize_bilinear",
+              "resize_nearest_neighbor",
+              "reverse",
+              "round",
+              "scaled_tanh",
+              "select",
+              "sigmoid_hard",
+              "sign",
+              "slice_by_size",
+              "softsign",
+              "space_to_depth",
+              "split",
+              "squeeze",
+              "stack",
+              "threshold",
+              "thresholded_relu",
+              "tile",
+              "upsample_bilinear"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "script": "decode_measurement.py",
+      "result_file": "decode_measurement_results.json",
+      "returncode": 0,
+      "seconds": 56.4,
+      "summary": {
+        "config": {
+          "d_model": 1024,
+          "n_layers": 4,
+          "n_heads": 16,
+          "d_head": 64,
+          "d_ff": 4096,
+          "vocab": 32000,
+          "s_kv": 128
+        },
+        "quick": true,
+        "batch": 32,
+        "flops_per_token": {
+          "1": 201850880.0,
+          "32": 6459228160.0
+        },
+        "have": {
+          "ane": true,
+          "mlx": true,
+          "sudo": true
+        },
+        "idle_pkg_W": 0.9555,
+        "rows": [
+          {
+            "device": "CPU",
+            "batch": 1,
+            "status": "ok",
+            "latency_per_step_ms": 13.238666811957955,
+            "latency_per_token_ms": 13.238666811957955,
+            "tokens_per_s": 75.53630695628205,
+            "relerr": 4.857493824991209e-07,
+            "active_pkg_W": 5.7325,
+            "active_pkg_cv_pct": 6.370690658501431,
+            "ane_active_mW": 0.0,
+            "gpu_active_mW": 0.0,
+            "cpu_active_mW": 5733.0,
+            "energy_iter_ms": 13.716225961569505,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 72.90635214102095,
+            "tokens_per_s_per_W": 12.718072767731522,
+            "mJ_per_token": 78.62826532469718
+          },
+          {
+            "device": "GPU",
+            "batch": 1,
+            "status": "ok",
+            "latency_per_step_ms": 1.1415830813348293,
+            "latency_per_token_ms": 1.1415830813348293,
+            "tokens_per_s": 875.9765420057914,
+            "relerr": 0.0023731495368998377,
+            "active_pkg_W": 14.347,
+            "active_pkg_cv_pct": 35.61363045529081,
+            "ane_active_mW": 0.0,
+            "gpu_active_mW": 11534.5,
+            "cpu_active_mW": 2956.0,
+            "energy_iter_ms": 0.941355983574552,
+            "flags": [
+              "loaded-package CV 36% (>35%) - sub-ms op vs sampler, low confidence",
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 1062.2973853130065,
+            "tokens_per_s_per_W": 74.04317176503845,
+            "mJ_per_token": 13.505634296344097
+          },
+          {
+            "device": "ANE",
+            "batch": 1,
+            "status": "ok",
+            "latency_per_step_ms": 3.1992080621421337,
+            "latency_per_token_ms": 3.1992080621421337,
+            "tokens_per_s": 312.5773568257444,
+            "relerr": 0.01639751402982596,
+            "active_pkg_W": 1.6315,
+            "active_pkg_cv_pct": 22.992615898495618,
+            "ane_active_mW": 1295.5,
+            "gpu_active_mW": 0.0,
+            "cpu_active_mW": 330.0,
+            "energy_iter_ms": 3.2349665214899623,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 309.1222098766634,
+            "tokens_per_s_per_W": 189.47116756154668,
+            "mJ_per_token": 5.277847879810873
+          },
+          {
+            "device": "ANE8",
+            "batch": 1,
+            "status": "ok",
+            "latency_per_step_ms": 2.0260829478502274,
+            "latency_per_token_ms": 2.0260829478502274,
+            "tokens_per_s": 493.56320828870736,
+            "relerr": 0.039062342067447235,
+            "active_pkg_W": 2.4405,
+            "active_pkg_cv_pct": 19.88844930598031,
+            "ane_active_mW": 1471.5,
+            "gpu_active_mW": 34.5,
+            "cpu_active_mW": 932.5,
+            "energy_iter_ms": 2.111031854272177,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 473.7019945844309,
+            "tokens_per_s_per_W": 194.10038704545417,
+            "mJ_per_token": 5.151973240351248
+          },
+          {
+            "device": "CPU",
+            "batch": 32,
+            "status": "ok",
+            "latency_per_step_ms": 25.58333403430879,
+            "latency_per_token_ms": 0.7994791885721497,
+            "tokens_per_s": 1250.8142979756303,
+            "relerr": 3.0245194988368023e-06,
+            "active_pkg_W": 5.7855,
+            "active_pkg_cv_pct": 3.6682210707794205,
+            "ane_active_mW": 1.0,
+            "gpu_active_mW": 0.0,
+            "cpu_active_mW": 5802.0,
+            "energy_iter_ms": 26.2766910557885,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 1217.8093479144784,
+            "tokens_per_s_per_W": 210.4933623566638,
+            "mJ_per_token": 4.750743628227012
+          },
+          {
+            "device": "GPU",
+            "batch": 32,
+            "status": "ok",
+            "latency_per_step_ms": 2.6666668709367514,
+            "latency_per_token_ms": 0.08333333971677348,
+            "tokens_per_s": 11999.99908078469,
+            "relerr": 0.00232157794467988,
+            "active_pkg_W": 23.734,
+            "active_pkg_cv_pct": 3.0596146266461717,
+            "ane_active_mW": 2.0,
+            "gpu_active_mW": 22184.0,
+            "cpu_active_mW": 1581.0,
+            "energy_iter_ms": 2.820461677184788,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 11345.660272165243,
+            "tokens_per_s_per_W": 478.0340554548429,
+            "mJ_per_token": 2.0919011701969925
+          },
+          {
+            "device": "ANE",
+            "batch": 32,
+            "status": "ok",
+            "latency_per_step_ms": 6.667375098913908,
+            "latency_per_token_ms": 0.20835547184105963,
+            "tokens_per_s": 4799.489982978862,
+            "relerr": 0.016739435554465432,
+            "active_pkg_W": 3.9035,
+            "active_pkg_cv_pct": 6.233133479970337,
+            "ane_active_mW": 1672.5,
+            "gpu_active_mW": 0.0,
+            "cpu_active_mW": 2235.0,
+            "energy_iter_ms": 6.942986019626138,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 4608.967943986026,
+            "tokens_per_s_per_W": 1180.727025486365,
+            "mJ_per_token": 0.8469358102378323
+          },
+          {
+            "device": "ANE8",
+            "batch": 32,
+            "status": "ok",
+            "latency_per_step_ms": 5.487875081598759,
+            "latency_per_token_ms": 0.1714960962999612,
+            "tokens_per_s": 5831.03651671998,
+            "relerr": 0.03514004371383318,
+            "active_pkg_W": 4.61,
+            "active_pkg_cv_pct": 11.257932328703331,
+            "ane_active_mW": 1691.0,
+            "gpu_active_mW": 0.0,
+            "cpu_active_mW": 2895.5,
+            "energy_iter_ms": 5.9064819694505735,
+            "flags": [
+              "only 8 pm samples - short window, treat as indicative"
+            ],
+            "tokens_per_s_sustained": 5417.776633452869,
+            "tokens_per_s_per_W": 1175.2226970613597,
+            "mJ_per_token": 0.8509025587239732
+          }
+        ]
+      }
+    },
+    {
+      "script": "roofline_analysis.py",
+      "result_file": "roofline_analysis_results.json",
+      "returncode": 0,
+      "seconds": 1.6,
+      "summary": {
+        "ceilings": {
+          "compute": {
+            "CPU": {
+              "gemm_peak_gflops": 3467.937153404778,
+              "gemm_peak_at_N": 2048,
+              "conv_peak_gflops": 9.948480691415632,
+              "conv_peak_at_C": 512
+            },
+            "GPU": {
+              "gemm_peak_gflops": 14668.956487031242,
+              "gemm_peak_at_N": 4096,
+              "conv_peak_gflops": 30348.170153660678,
+              "conv_peak_at_C": 512
+            },
+            "ANE": {
+              "gemm_peak_gflops": 8687.486597932933,
+              "gemm_peak_at_N": 2048,
+              "conv_peak_gflops": 14042.852483962775,
+              "conv_peak_at_C": 512
+            }
+          },
+          "bandwidth_gbps": {
+            "CPU": 131.24192967763594,
+            "GPU": 310.899286745471,
+            "ANE": 23.227754850334716
+          },
+          "ridge_flop_per_byte": {
+            "CPU": 26.424003075259005,
+            "GPU": 47.182342039403,
+            "ANE": 374.01318611763054
+          },
+          "archetype_achieved_gbps": {
+            "streaming (relu / x*2)": {
+              "CPU": 131.24192967763594,
+              "GPU": 310.899286745471,
+              "ANE": 23.227754850334716
+            },
+            "gelu (light compute)": {
+              "CPU": 167.77244500048414,
+              "GPU": 85.70734595466843,
+              "ANE": 22.941895358151488
+            },
+            "reduction (sum)": {
+              "CPU": 38.24583137193213,
+              "GPU": 138.32145558713322,
+              "ANE": 20.957871276367943
+            },
+            "softmax": {
+              "CPU": 4.995945705161689,
+              "GPU": 337.37217599292995,
+              "ANE": 13.202880881600768
+            },
+            "layer_norm": {
+              "CPU": 9.829919262364195,
+              "GPU": 77.47786822078591,
+              "ANE": 11.966274113703152
+            }
+          }
+        },
+        "archetype_ai": [
+          {
+            "archetype": "matmul square N=512",
+            "class": "compute",
+            "formula": "AI = 2N^3 / (3N^2 * 2B) = N/3",
+            "flops": 268435456.0,
+            "bytes_fp16": 1572864,
+            "ai_fp16": 170.66666666666666,
+            "note": "AI = 2N^3 / (3N^2 * 2) = N/3. Grows with N -> large GEMM is compute-bound.",
+            "represents": [
+              "matmul(large)",
+              "bmm",
+              "linear"
+            ]
+          },
+          {
+            "archetype": "matmul square N=2048",
+            "class": "compute",
+            "formula": "AI = 2N^3 / (3N^2 * 2B) = N/3",
+            "flops": 17179869184.0,
+            "bytes_fp16": 25165824,
+            "ai_fp16": 682.6666666666666,
+            "note": "AI = 2N^3 / (3N^2 * 2) = N/3. Grows with N -> large GEMM is compute-bound.",
+            "represents": [
+              "matmul(large)",
+              "bmm",
+              "linear"
+            ]
+          },
+          {
+            "archetype": "matmul square N=8192",
+            "class": "compute",
+            "formula": "AI = 2N^3 / (3N^2 * 2B) = N/3",
+            "flops": 1099511627776.0,
+            "bytes_fp16": 402653184,
+            "ai_fp16": 2730.6666666666665,
+            "note": "AI = 2N^3 / (3N^2 * 2) = N/3. Grows with N -> large GEMM is compute-bound.",
+            "represents": [
+              "matmul(large)",
+              "bmm",
+              "linear"
+            ]
+          },
+          {
+            "archetype": "matmul GEMV M=1 (decode), K=N=4096",
+            "class": "memory",
+            "formula": "2*1*K*N / (1*K + K*N + 1*N)*2B  ~ 2KN/(KN*2B) = 1/bpe = 1.0 FLOP/byte (fp16)",
+            "flops": 33554432.0,
+            "bytes_fp16": 33570816,
+            "ai_fp16": 0.9995119570522206,
+            "note": "weight matrix (KxN) read once, used once -> the AI floor. With the standard 2-flop/MAC count it is 1.0 FLOP/byte fp16 (the often-quoted '~0.5' uses a 1-flop/MAC convention; same physics, factor-2 bookkeeping). Memory-bound on EVERY device: well below the lowest ridge (CPU ~15).",
+            "represents": [
+              "GEMV",
+              "LLM decode matmul",
+              "M=1 projection"
+            ]
+          },
+          {
+            "archetype": "conv 3x3 (C=512,B=4,64x64)",
+            "class": "compute",
+            "formula": "2*B*Cout*Cin*9*H*W / (in+wt+out)*2B",
+            "flops": 77309411328.0,
+            "bytes_fp16": 38273024,
+            "ai_fp16": 2019.945205479452,
+            "note": "reuse: each input elem in ~9*Cout MACs -> high AI, clears every ridge.",
+            "represents": [
+              "conv",
+              "conv_transpose"
+            ]
+          },
+          {
+            "archetype": "conv 3x3 (C=64,B=16,64x64)",
+            "class": "compute",
+            "formula": "2*B*Cout*Cin*9*H*W / (in+wt+out)*2B",
+            "flops": 4831838208.0,
+            "bytes_fp16": 16850944,
+            "ai_fp16": 286.7399124939232,
+            "note": "fewer channels -> lower reuse -> lower AI than the C=512 config, still >> ridge.",
+            "represents": [
+              "conv (small-channel)"
+            ]
+          },
+          {
+            "archetype": "relu / copy (1R+1W, ~1 flop)",
+            "class": "memory",
+            "formula": "1 flop / (2 elem * 2B) = 0.25; counting copy as ~0 flop -> ~0.2",
+            "flops": 16777216,
+            "bytes_fp16": 67108864,
+            "ai_fp16": 0.25,
+            "bw_archetype": "streaming (relu / x*2)",
+            "represents": [
+              "relu",
+              "abs",
+              "copy",
+              "reshape",
+              "transpose",
+              "add",
+              "sub",
+              "mul"
+            ]
+          },
+          {
+            "archetype": "gelu / silu (~10 flop, 1R+1W)",
+            "class": "memory",
+            "formula": "~10 flop / (2 elem * 2B) = 2.5 FLOP/byte",
+            "flops": 167772160,
+            "bytes_fp16": 67108864,
+            "ai_fp16": 2.5,
+            "bw_archetype": "gelu (light compute)",
+            "represents": [
+              "gelu",
+              "silu",
+              "erf",
+              "tanh",
+              "sigmoid",
+              "exp"
+            ]
+          },
+          {
+            "archetype": "softmax (~5 flop, 1R+1W)",
+            "class": "memory",
+            "formula": "~5 flop / (2 elem * 2B) = 1.25 FLOP/byte",
+            "flops": 83886080,
+            "bytes_fp16": 67108864,
+            "ai_fp16": 1.25,
+            "bw_archetype": "softmax",
+            "represents": [
+              "softmax"
+            ]
+          },
+          {
+            "archetype": "layer_norm (~10 flop, 1R+1W)",
+            "class": "memory",
+            "formula": "~10 flop / (2 elem * 2B) = 2.5 FLOP/byte",
+            "flops": 167772160,
+            "bytes_fp16": 67108864,
+            "ai_fp16": 2.5,
+            "bw_archetype": "layer_norm",
+            "represents": [
+              "layer_norm",
+              "rms_norm",
+              "group_norm",
+              "batch_norm",
+              "l2_norm"
+            ]
+          }
+        ],
+        "gap_measurements": {
+          "attention": {
+            "config": {
+              "S": 512,
+              "D": 64,
+              "H": 12,
+              "flops": 821035008.0
+            },
+            "ANE": {
+              "dtype": "fp16",
+              "lat_ms": 0.890249852091074,
+              "gflops": 922.2523385670912
+            },
+            "GPU": {
+              "dtype": "fp16",
+              "lat_ms": 0.45891711488366127,
+              "gflops": 1789.0703601414782
+            },
+            "CPU": {
+              "dtype": "fp32",
+              "lat_ms": 44.96104107238352,
+              "gflops": 18.26103196049669
+            }
+          },
+          "fused_block": {
+            "ANE": {
+              "config": {
+                "B": 4,
+                "C": 256,
+                "HxW": "64x64",
+                "n_conv": 3
+              },
+              "dtype": "fp16",
+              "lat_ms": 3.7859580479562283,
+              "gflops": 15315.029316635038,
+              "fused_flops": 57982058496.0,
+              "ai_one_conv_standalone": 1076.3211678832117,
+              "ai_fused_est": 2853.9870967741936,
+              "ai_3conv_standalone_est": 1076.3211678832117,
+              "note": "fused AI is an ESTIMATE: intermediates stay on-chip so not counted in fused_bytes; standalone-3x would spill each intermediate."
+            }
+          },
+          "gemv": {
+            "ANE": {
+              "dtype": "fp16",
+              "lat_ms": 1.5663751401007175,
+              "gflops": 21.421708721604492
+            },
+            "GPU": {
+              "dtype": "fp16",
+              "lat_ms": 0.24516694247722626,
+              "gflops": 136.8636067365277
+            },
+            "CPU": {
+              "dtype": "fp32",
+              "lat_ms": 0.2918748650699854,
+              "gflops": 114.96170453716307
+            }
+          },
+          "available": {
+            "ane": true,
+            "mlx": true
+          }
+        },
+        "placement": {
+          "CPU": [
+            {
+              "archetype": "matmul square N=512",
+              "class": "compute",
+              "ai": 85.33333333333333,
+              "applicable_roof_gflops": 3467.937153404778,
+              "achieved_gflops": 1371.6128250448178,
+              "pct_roof": 39.551259563576146,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul square N=2048",
+              "class": "compute",
+              "ai": 341.3333333333333,
+              "applicable_roof_gflops": 3467.937153404778,
+              "achieved_gflops": 3467.937153404778,
+              "pct_roof": 100.0,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul square N=8192",
+              "class": "compute",
+              "ai": 1365.3333333333333,
+              "applicable_roof_gflops": 3467.937153404778,
+              "achieved_gflops": null,
+              "pct_roof": null,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul GEMV M=1 (decode), K=N=4096",
+              "class": "memory",
+              "ai": 0.4997559785261103,
+              "applicable_roof_gflops": 65.5889389897019,
+              "achieved_gflops": null,
+              "pct_roof": null,
+              "source": null
+            },
+            {
+              "archetype": "conv 3x3 (C=512,B=4,64x64)",
+              "class": "compute",
+              "ai": 1009.972602739726,
+              "applicable_roof_gflops": 9.948480691415632,
+              "achieved_gflops": 9.948480691415632,
+              "pct_roof": 100.0,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "conv 3x3 (C=64,B=16,64x64)",
+              "class": "compute",
+              "ai": 143.3699562469616,
+              "applicable_roof_gflops": 9.948480691415632,
+              "achieved_gflops": 9.744006005163206,
+              "pct_roof": 97.94466418948912,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "relu / copy (1R+1W, ~1 flop)",
+              "class": "memory",
+              "ai": 0.125,
+              "applicable_roof_gflops": 16.405241209704492,
+              "achieved_gflops": 16.405241209704492,
+              "pct_roof": 100.0,
+              "source": "DERIVED: AI x achieved 131.2 GB/s (streaming (relu / x*2))"
+            },
+            {
+              "archetype": "gelu / silu (~10 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 1.25,
+              "applicable_roof_gflops": 164.0524120970449,
+              "achieved_gflops": 209.71555625060518,
+              "pct_roof": 127.83448507087375,
+              "source": "DERIVED: AI x achieved 167.8 GB/s (gelu (light compute))"
+            },
+            {
+              "archetype": "softmax (~5 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 0.625,
+              "applicable_roof_gflops": 82.02620604852245,
+              "achieved_gflops": 3.1224660657260555,
+              "pct_roof": 3.806668888085554,
+              "source": "DERIVED: AI x achieved 5.0 GB/s (softmax)"
+            },
+            {
+              "archetype": "layer_norm (~10 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 1.25,
+              "applicable_roof_gflops": 164.0524120970449,
+              "achieved_gflops": 12.287399077955243,
+              "pct_roof": 7.489922836786242,
+              "source": "DERIVED: AI x achieved 9.8 GB/s (layer_norm)"
+            },
+            {
+              "archetype": "attention block [1,12,512,64]",
+              "class": "composite (matmul-dom)",
+              "ai": 26.1,
+              "applicable_roof_gflops": 3425.4143645862982,
+              "achieved_gflops": 18.26103196049669,
+              "pct_roof": 0.5331043201455762,
+              "source": "MEASURED attention"
+            },
+            {
+              "archetype": "GEMV M=1 K=N=4096 (decode)",
+              "class": "memory",
+              "ai": 0.4997559785261103,
+              "applicable_roof_gflops": 65.5889389897019,
+              "achieved_gflops": 114.96170453716307,
+              "pct_roof": 175.27605463356127,
+              "source": "MEASURED GEMV"
+            }
+          ],
+          "GPU": [
+            {
+              "archetype": "matmul square N=512",
+              "class": "compute",
+              "ai": 170.66666666666666,
+              "applicable_roof_gflops": 14668.956487031242,
+              "achieved_gflops": 1043.8213021102806,
+              "pct_roof": 7.115852467304803,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul square N=2048",
+              "class": "compute",
+              "ai": 682.6666666666666,
+              "applicable_roof_gflops": 14668.956487031242,
+              "achieved_gflops": 12680.039589128266,
+              "pct_roof": 86.44131980579962,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul square N=8192",
+              "class": "compute",
+              "ai": 2730.6666666666665,
+              "applicable_roof_gflops": 14668.956487031242,
+              "achieved_gflops": null,
+              "pct_roof": null,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul GEMV M=1 (decode), K=N=4096",
+              "class": "memory",
+              "ai": 0.9995119570522206,
+              "applicable_roof_gflops": 310.7475545411052,
+              "achieved_gflops": null,
+              "pct_roof": null,
+              "source": null
+            },
+            {
+              "archetype": "conv 3x3 (C=512,B=4,64x64)",
+              "class": "compute",
+              "ai": 2019.945205479452,
+              "applicable_roof_gflops": 30348.170153660678,
+              "achieved_gflops": 30348.170153660678,
+              "pct_roof": 100.0,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "conv 3x3 (C=64,B=16,64x64)",
+              "class": "compute",
+              "ai": 286.7399124939232,
+              "applicable_roof_gflops": 30348.170153660678,
+              "achieved_gflops": 2019.3658914036964,
+              "pct_roof": 6.6539955495804906,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "relu / copy (1R+1W, ~1 flop)",
+              "class": "memory",
+              "ai": 0.25,
+              "applicable_roof_gflops": 77.72482168636775,
+              "achieved_gflops": 77.72482168636775,
+              "pct_roof": 100.0,
+              "source": "DERIVED: AI x achieved 310.9 GB/s (streaming (relu / x*2))"
+            },
+            {
+              "archetype": "gelu / silu (~10 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 2.5,
+              "applicable_roof_gflops": 777.2482168636775,
+              "achieved_gflops": 214.26836488667107,
+              "pct_roof": 27.567559530889458,
+              "source": "DERIVED: AI x achieved 85.7 GB/s (gelu (light compute))"
+            },
+            {
+              "archetype": "softmax (~5 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 1.25,
+              "applicable_roof_gflops": 388.62410843183875,
+              "achieved_gflops": 421.7152199911624,
+              "pct_roof": 108.5149404891147,
+              "source": "DERIVED: AI x achieved 337.4 GB/s (softmax)"
+            },
+            {
+              "archetype": "layer_norm (~10 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 2.5,
+              "applicable_roof_gflops": 777.2482168636775,
+              "achieved_gflops": 193.69467055196478,
+              "pct_roof": 24.920568017969106,
+              "source": "DERIVED: AI x achieved 77.5 GB/s (layer_norm)"
+            },
+            {
+              "archetype": "attention block [1,12,512,64]",
+              "class": "composite (matmul-dom)",
+              "ai": 52.2,
+              "applicable_roof_gflops": 14668.956487031242,
+              "achieved_gflops": 1789.0703601414782,
+              "pct_roof": 12.196302863964368,
+              "source": "MEASURED attention"
+            },
+            {
+              "archetype": "GEMV M=1 K=N=4096 (decode)",
+              "class": "memory",
+              "ai": 0.9995119570522206,
+              "applicable_roof_gflops": 310.7475545411052,
+              "achieved_gflops": 136.8636067365277,
+              "pct_roof": 44.043341528025955,
+              "source": "MEASURED GEMV"
+            }
+          ],
+          "ANE": [
+            {
+              "archetype": "matmul square N=512",
+              "class": "compute",
+              "ai": 170.66666666666666,
+              "applicable_roof_gflops": 3964.2034944571246,
+              "achieved_gflops": 1549.0343801651613,
+              "pct_roof": 39.07555155357363,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul square N=2048",
+              "class": "compute",
+              "ai": 682.6666666666666,
+              "applicable_roof_gflops": 8687.486597932933,
+              "achieved_gflops": 8687.486597932933,
+              "pct_roof": 100.0,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul square N=8192",
+              "class": "compute",
+              "ai": 2730.6666666666665,
+              "applicable_roof_gflops": 8687.486597932933,
+              "achieved_gflops": null,
+              "pct_roof": null,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "matmul GEMV M=1 (decode), K=N=4096",
+              "class": "memory",
+              "ai": 0.9995119570522206,
+              "applicable_roof_gflops": 23.216418708387263,
+              "achieved_gflops": null,
+              "pct_roof": null,
+              "source": null
+            },
+            {
+              "archetype": "conv 3x3 (C=512,B=4,64x64)",
+              "class": "compute",
+              "ai": 2019.945205479452,
+              "applicable_roof_gflops": 14042.852483962775,
+              "achieved_gflops": 14042.852483962775,
+              "pct_roof": 100.0,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "conv 3x3 (C=64,B=16,64x64)",
+              "class": "compute",
+              "ai": 286.7399124939232,
+              "applicable_roof_gflops": 6660.324393215277,
+              "achieved_gflops": 4782.812939715778,
+              "pct_roof": 71.81051037976351,
+              "source": "saturation sweep (size-specific)"
+            },
+            {
+              "archetype": "relu / copy (1R+1W, ~1 flop)",
+              "class": "memory",
+              "ai": 0.25,
+              "applicable_roof_gflops": 5.806938712583679,
+              "achieved_gflops": 5.806938712583679,
+              "pct_roof": 100.0,
+              "source": "DERIVED: AI x achieved 23.2 GB/s (streaming (relu / x*2))"
+            },
+            {
+              "archetype": "gelu / silu (~10 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 2.5,
+              "applicable_roof_gflops": 58.06938712583679,
+              "achieved_gflops": 57.35473839537872,
+              "pct_roof": 98.76931931637331,
+              "source": "DERIVED: AI x achieved 22.9 GB/s (gelu (light compute))"
+            },
+            {
+              "archetype": "softmax (~5 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 1.25,
+              "applicable_roof_gflops": 29.034693562918395,
+              "achieved_gflops": 16.50360110200096,
+              "pct_roof": 56.84096877495034,
+              "source": "DERIVED: AI x achieved 13.2 GB/s (softmax)"
+            },
+            {
+              "archetype": "layer_norm (~10 flop, 1R+1W)",
+              "class": "memory",
+              "ai": 2.5,
+              "applicable_roof_gflops": 58.06938712583679,
+              "achieved_gflops": 29.91568528425788,
+              "pct_roof": 51.51713624845114,
+              "source": "DERIVED: AI x achieved 12.0 GB/s (layer_norm)"
+            },
+            {
+              "archetype": "attention block [1,12,512,64]",
+              "class": "composite (matmul-dom)",
+              "ai": 52.2,
+              "applicable_roof_gflops": 1212.4888031874723,
+              "achieved_gflops": 922.2523385670912,
+              "pct_roof": 76.06275094191486,
+              "source": "MEASURED attention"
+            },
+            {
+              "archetype": "GEMV M=1 K=N=4096 (decode)",
+              "class": "memory",
+              "ai": 0.9995119570522206,
+              "applicable_roof_gflops": 23.216418708387263,
+              "achieved_gflops": 21.421708721604492,
+              "pct_roof": 92.26965188160392,
+              "source": "MEASURED GEMV"
+            }
+          ]
+        },
+        "ascii_rooflines": {
+          "CPU": " CPU roofline  (compute roof gemm=3.5 TF/s conv=10 GF/s, bw=131 GB/s, ridge R=26 FLOP/byte)\n y=GFLOP/s [1..5202]  x=AI [0.1..2731]  (log-log)\n |                                  R_______________1_____________\n |                               ///                              \n |                            ///          0                      \n |                         ///                                    \n |                      ///                                       \n |                   ///                                          \n |               7///                                             \n |         b  ///                                                 \n |         ///                                                    \n |      ///                                                       \n |   ///                                                          \n |/6/            9                  a                             \n |                                            5           4       \n |                                                                \n |           8                                                    \n |                                                                \n |                                                                \n |                                                                \n +----------------------------------------------------------------  AI->\n   [0] matmul square N=512                AI=  85.333    1371.6 GFLOP/s  39.6%roof\n   [1] matmul square N=2048               AI= 341.333    3467.9 GFLOP/s  100.0%roof\n   [4] conv 3x3 (C=512,B=4,64x64)         AI=1009.973       9.9 GFLOP/s  100.0%roof\n   [5] conv 3x3 (C=64,B=16,64x64)         AI= 143.370       9.7 GFLOP/s  97.9%roof\n   [6] relu / copy (1R+1W, ~1 flop)       AI=   0.125      16.4 GFLOP/s  100.0%roof\n   [7] gelu / silu (~10 flop, 1R+1W)      AI=   1.250     209.7 GFLOP/s  127.8%roof\n   [8] softmax (~5 flop, 1R+1W)           AI=   0.625       3.1 GFLOP/s  3.8%roof\n   [9] layer_norm (~10 flop, 1R+1W)       AI=   1.250      12.3 GFLOP/s  7.5%roof\n   [a] attention block [1,12,512,64]      AI=  26.100      18.3 GFLOP/s  0.5%roof\n   [b] GEMV M=1 K=N=4096 (decode)         AI=   0.500     115.0 GFLOP/s  175.3%roof",
+          "GPU": " GPU roofline  (compute roof gemm=14.7 TF/s conv=30.3 TF/s, bw=311 GB/s, ridge R=47 FLOP/byte)\n y=GFLOP/s [23..45522]  x=AI [0.1..5461]  (log-log)\n |                                                         4      \n |                                                                \n |                                   R______________1_____________\n |                                ///                             \n |                              //                                \n |                           ///                                  \n |                         //                  5                  \n |                      ///           a                           \n |                   ///                    0                     \n |                 //                                             \n |              8//                                               \n |            //                                                  \n |         ///      9                                             \n |       //    b                                                  \n |    /6/                                                         \n | ///                                                            \n |/                                                               \n |                                                                \n +----------------------------------------------------------------  AI->\n   [0] matmul square N=512                AI= 170.667    1043.8 GFLOP/s  7.1%roof\n   [1] matmul square N=2048               AI= 682.667   12680.0 GFLOP/s  86.4%roof\n   [4] conv 3x3 (C=512,B=4,64x64)         AI=2019.945   30348.2 GFLOP/s  100.0%roof\n   [5] conv 3x3 (C=64,B=16,64x64)         AI= 286.740    2019.4 GFLOP/s  6.7%roof\n   [6] relu / copy (1R+1W, ~1 flop)       AI=   0.250      77.7 GFLOP/s  100.0%roof\n   [7] gelu / silu (~10 flop, 1R+1W)      AI=   2.500     214.3 GFLOP/s  27.6%roof\n   [8] softmax (~5 flop, 1R+1W)           AI=   1.250     421.7 GFLOP/s  108.5%roof\n   [9] layer_norm (~10 flop, 1R+1W)       AI=   2.500     193.7 GFLOP/s  24.9%roof\n   [a] attention block [1,12,512,64]      AI=  52.200    1789.1 GFLOP/s  12.2%roof\n   [b] GEMV M=1 K=N=4096 (decode)         AI=   1.000     136.9 GFLOP/s  44.0%roof",
+          "ANE": " ANE roofline  (compute roof gemm=8.7 TF/s conv=14.0 TF/s, bw=23 GB/s, ridge R=374 FLOP/byte)\n y=GFLOP/s [2..21064]  x=AI [0.1..5461]  (log-log)\n |                                                         4      \n |                                               R__1_____________\n |                                            /5/                 \n |                                        ////                    \n |                                     ///  0                     \n |                                  //a                           \n |                               ///                              \n |                            ///                                 \n |                        ////                                    \n |                     ///                                        \n |                  7//                                           \n |               ///9                                             \n |            /b8                                                 \n |        ////                                                    \n |     6//                                                        \n |  ///                                                           \n |//                                                              \n |                                                                \n +----------------------------------------------------------------  AI->\n   [0] matmul square N=512                AI= 170.667    1549.0 GFLOP/s  39.1%roof\n   [1] matmul square N=2048               AI= 682.667    8687.5 GFLOP/s  100.0%roof\n   [4] conv 3x3 (C=512,B=4,64x64)         AI=2019.945   14042.9 GFLOP/s  100.0%roof\n   [5] conv 3x3 (C=64,B=16,64x64)         AI= 286.740    4782.8 GFLOP/s  71.8%roof\n   [6] relu / copy (1R+1W, ~1 flop)       AI=   0.250       5.8 GFLOP/s  100.0%roof\n   [7] gelu / silu (~10 flop, 1R+1W)      AI=   2.500      57.4 GFLOP/s  98.8%roof\n   [8] softmax (~5 flop, 1R+1W)           AI=   1.250      16.5 GFLOP/s  56.8%roof\n   [9] layer_norm (~10 flop, 1R+1W)       AI=   2.500      29.9 GFLOP/s  51.5%roof\n   [a] attention block [1,12,512,64]      AI=  52.200     922.3 GFLOP/s  76.1%roof\n   [b] GEMV M=1 K=N=4096 (decode)         AI=   1.000      21.4 GFLOP/s  92.3%roof"
+        },
+        "meta": {
+          "source_compute_json": "/Users/eeaglstun/Documents/dev/ANEForge/bench/results/device_saturation_sweep_results.json",
+          "source_bandwidth_json": "/Users/eeaglstun/Documents/dev/ANEForge/bench/results/device_bandwidth_roofline_results.json",
+          "fp16_bytes": 2,
+          "cpu_fp32_bytes": 4
+        }
+      }
+    }
+  ],
+  "ane_power_source": "powermetrics"
+}
