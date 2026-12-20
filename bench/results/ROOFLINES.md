@@ -69,5 +69,5 @@ Peak ANE numbers only; the full per-size sweeps, all-engine comparison, and per-
 | Apple M5 Pro | Mac17,8 | 10.0 | 24 | 418 | 918 | - | ac (high-power) |
 | Apple M6 | Mac18,5 | 10.8 | 19 | 569 | - | 509 | ac |
 
-_Blank decode (Apple M4, Apple M4 Max, Apple M5 Pro): the submission measured decode with `--perf-full`, whose model is ~4x heavier than the canonical `--perf` model, so its tok/s is real but not comparable to the other rows. It is dropped from this column rather than ranked against a different model; re-run decode in the default (`--perf`) mode to populate it._
+_Blank decode (Apple M4 (Mac16,12), Apple M4 Max (Mac16,6), Apple M5 Pro (Mac17,8)): the submission measured decode with `--perf-full`, whose model is ~4x heavier than the canonical `--perf` model, so its tok/s is real but not comparable to the other rows. It is dropped from this column rather than ranked against a different model; re-run decode in the default (`--perf`) mode to populate it._
 

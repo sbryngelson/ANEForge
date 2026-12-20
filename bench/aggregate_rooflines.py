@@ -273,7 +273,7 @@ def render(reports: list[dict]) -> str:
             decode = "n/a"
             any_decode_blocked = True
         elif h.get("decode_offconfig"):
-            offconfig_chips.append(hw.get("chip", "?"))
+            offconfig_chips.append(f"{hw.get('chip', '?')} ({hw.get('model_identifier', '?')})")
         ppw = _c(h["perf_per_w"], ".0f")
         if h["perf_per_w"] is not None and h.get("perf_per_w_source") == "smc_pp0b":
             ppw += " (rail)"
