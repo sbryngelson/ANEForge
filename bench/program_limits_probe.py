@@ -10,7 +10,8 @@
             about HOLD, the slots are shared by every process on the machine.
 
 Apple M5 Pro (Mac17,8), macOS 27.2.1: 255 ports (one more fails in the compiler), and
-115 slots, shared (with another process holding 100, a process got 15). An LLM decode
+115-123 slots across runs, shared (with another process holding 100, a process got 15-23;
+an M4 Max got 124-127). An LLM decode
 program has 7 + 4 ports per attention layer, so 62 layers fit in one; the decoder
 splits at 24 (aneforge/llm.py `_chunk_max_layers`) for older macOS, where #254 saw a
 failure from ~31 layers.

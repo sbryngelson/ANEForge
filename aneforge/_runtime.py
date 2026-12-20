@@ -103,7 +103,7 @@ _lib = _Dylib()
 
 # Two ANE limits, measured on an M5 Pro under macOS 27.2.1 (bench/program_limits_probe.py):
 # a program may have at most 255 ports (inputs + outputs) - one more fails in the compiler;
-# and the machine can hold about 115 loaded programs at once, shared by every process - the
+# and the machine can hold roughly 115-127 loaded programs at once, shared by every process - the
 # next one fails when it is loaded (op_create), after compiling cleanly.
 MAX_PORTS = 255
 _LIVE = [0]   # programs this process holds (compiled, not yet released)
@@ -129,7 +129,7 @@ def compile_failure_message(mil_path, device_mask: int, stage: str, code: int, n
   msg = f"ane_e5rt_program_compile failed {where} (mil={mil_path}, mask=0x{device_mask:x})."
   if stage == "op_create":
     msg += (f" The program compiled but the ANE would not load it. That is what happens when its"
-            f" machine-wide program slots are used up (about 115 on an M5 Pro, macOS 27.2.1; other"
+            f" machine-wide program slots are used up (roughly 115-127 under macOS 27.2.1; other"
             f" processes' programs count). This process holds {live}. Release programs you no longer"
             f" need with .release(), or close other processes using the ANE.")
   elif stage == "compile" and n_ports > MAX_PORTS:

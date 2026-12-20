@@ -319,8 +319,10 @@ Two limits show up as compile failures. Measured on an M5 Pro under macOS 27.2.1
   in the ANE compiler, and the error says how many ports it had. An LLM decode program
   has 7 ports plus 4 per attention layer, which is one reason the decoder splits deep
   models across programs.
-- **Loaded programs: about 115, for the whole machine.** Every process using the ANE draws
-  on the same slots (with another process holding 100, a process could load 15).
+- **Loaded programs: roughly 115-127, for the whole machine.** Measured 115-123 on an M5
+  Pro and 124-127 on an M4 Max, both under macOS 27.2.1; the count a process sees depends
+  on what else holds slots. Every process using the ANE draws on the same slots (with
+  another process holding 100, a process could load 15-24).
   Identical programs share a slot. When none is free, the program compiles but will not
   load, and the compile raises `af.ANEResourceError` (a `RuntimeError`) giving how many
   this process holds. `Model.release()` frees a slot, as does dropping the last reference
