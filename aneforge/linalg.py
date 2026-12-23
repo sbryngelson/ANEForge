@@ -866,6 +866,40 @@ def cond(A):
   return float(S[0]) / float(S[-1])
 
 
+def _range_basis(A, rcond, transpose: bool):
+  """Orthonormal basis of the range of A (or of A^T), completed to a square Q: (Q, rank); the first `rank` columns span it."""
+  U, S, Vt = randomized_svd(A, k=min(A.shape), oversample=5, power_iters=2)
+  if rcond is None: rcond = max(A.shape) * _RANK_FLOOR
+  r = int(np.sum(S > rcond * S[0])) if S.size else 0
+  X = Vt[:r].T if transpose else U[:, :r]
+  return np.linalg.qr(np.asarray(X, np.float64), mode="complete")[0], r    # HOST QR, as in randomized_svd
+
+
+def null_space(A, rcond=None):
+  """Orthonormal basis [n, n - rank] for the null space of A [m,n], on the ANE.
+
+  Singular values up to `rcond` * sigma_max count as zero. The default is max(m, n) * 1e-5, the
+  tolerance matrix_rank uses: scipy's max(m, n) * eps is below what fp16 matmuls resolve.
+  The basis is the orthogonal complement of the kept right singular vectors, so a wide A needs no
+  extra singular vectors. Full column rank gives shape [n, 0]. Oracle: scipy.linalg.null_space,
+  up to a rotation of the basis."""
+  A16 = np.asarray(A, f16)
+  if A16.ndim != 2: raise ValueError(f"null_space: expected 2-D; got shape {A16.shape}")
+  Q, r = _range_basis(A16, rcond, transpose=True)
+  return Q[:, r:].astype(np.float32)
+
+
+def orth(A, rcond=None):
+  """Orthonormal basis [m, rank] for the range (column space) of A [m,n], on the ANE.
+
+  Same `rcond` rule as null_space. A zero matrix gives shape [m, 0]. Oracle: scipy.linalg.orth,
+  up to a rotation of the basis."""
+  A16 = np.asarray(A, f16)
+  if A16.ndim != 2: raise ValueError(f"orth: expected 2-D; got shape {A16.shape}")
+  Q, r = _range_basis(A16, rcond, transpose=False)
+  return Q[:, :r].astype(np.float32)
+
+
 def main():
   print("=" * 90)
   print("aneforge.linalg - ITERATIVE linear algebra on the ANE  (matmuls=ANE, RNG/QR/SVD/loop=HOST)")
@@ -1001,14 +1035,26 @@ def main():
   # well-conditioned 8x8
   A_wc = _make_spd(8, 1e1, 88)[0]
   print(f"  well-cond 8x8:  rank={matrix_rank(A_wc)}  cond={cond(A_wc):.2f}  "
-        f"(numpy rank={np.linalg.matrix_rank(A_wc)}  cond={np.linalg.cond(A_wc):.2f})")
+        f"(numpy rank={np.linalg.matrix_rank(A_wc.astype(np.float64))}  cond={np.linalg.cond(A_wc.astype(np.float64)):.2f})")
   # rank-deficient: outer product -> rank 4
   U4 = np.linalg.qr(rng.standard_normal((8, 4)))[0]
   A_rd = f16(U4 @ U4.T * 5.0)
   print(f"  rank-4 8x8:     rank={matrix_rank(A_rd)}  cond={cond(A_rd):.2f}  "
-        f"(numpy rank={np.linalg.matrix_rank(A_rd)}  cond={np.linalg.cond(A_rd):.2f})")
+        f"(numpy rank={np.linalg.matrix_rank(A_rd.astype(np.float64))}  cond={np.linalg.cond(A_rd.astype(np.float64)):.2f})")
   # zero matrix
   print(f"  zero 4x4:       rank={matrix_rank(np.zeros((4, 4), f16))}  cond={cond(np.zeros((4, 4), f16))}")
+  print()
+
+  # ---------------- null_space / orth --------------------------------- #
+  print("-" * 90)
+  print("NULL_SPACE + ORTH  (exactly rank-deficient A)  -  projectors vs scipy.linalg")
+  print("-" * 90)
+  for m, n, r in ((8, 8, 3), (12, 7, 4), (7, 12, 4)):
+    A_ns = f16(rng.integers(-3, 4, (m, r)) @ rng.integers(-3, 4, (r, n)))   # small integers: exact in fp16
+    N, Q = null_space(A_ns), orth(A_ns)
+    N_ref, Q_ref = scipy.linalg.null_space(A_ns.astype(np.float64)), scipy.linalg.orth(A_ns.astype(np.float64))
+    print(f"  {m}x{n} rank {r}:  null {N.shape} proj relerr={_relerr(N @ N.T, N_ref @ N_ref.T):.3e}  "
+          f"orth {Q.shape} proj relerr={_relerr(Q @ Q.T, Q_ref @ Q_ref.T):.3e}")
   print()
 
   # ---------------- verdict ---------------------------------------------- #

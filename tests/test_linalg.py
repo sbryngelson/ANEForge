@@ -616,3 +616,60 @@ def test_cond_singular():
 def test_cond_rejects():
   with pytest.raises(ValueError): L.cond(np.zeros(4, f16))               # not 2-D
   with pytest.raises(ValueError): L.cond(np.zeros((2, 2, 2), f16))
+
+
+# ----------------------------- null_space / orth ----------------------------- #
+
+def _exact_rank(m, n, rank):
+  """An integer matrix of exactly this rank (small integers are exact in fp16)."""
+  r = np.random.default_rng(100 * m + 10 * n + rank)
+  A = r.integers(-3, 4, (m, rank)) @ r.integers(-3, 4, (rank, n))
+  assert np.linalg.matrix_rank(A) == rank, "test input does not have the intended rank"
+  return f16(A)
+
+
+_RANK_SHAPES = [(8, 8, 3), (12, 7, 4), (7, 12, 4), (7, 12, 7), (12, 7, 7), (32, 24, 10), (24, 48, 20)]
+
+
+@pytest.mark.parametrize("m,n,rank", _RANK_SHAPES)
+def test_null_space_and_orth_properties(m, n, rank):
+  """Reference-free: the shapes add up, both bases are orthonormal, A N = 0 and Q Q^T A = A."""
+  A = _exact_rank(m, n, rank); Ad = A.astype(np.float64)
+  N, Q = L.null_space(A), L.orth(A)
+  assert N.shape == (n, n - rank) and Q.shape == (m, rank)
+  assert np.abs(N.T @ N - np.eye(n - rank)).max(initial=0.0) <= 1e-5
+  assert np.abs(Q.T @ Q - np.eye(rank)).max() <= 1e-5
+  assert np.linalg.norm(Ad @ N) <= 5e-3 * np.linalg.norm(Ad)
+  assert relerr(Q @ (Q.T @ Ad), Ad) <= 5e-3
+
+
+@pytest.mark.parametrize("m,n,rank", _RANK_SHAPES)
+def test_null_space_and_orth_match_scipy(m, n, rank):
+  """A basis is only defined up to a rotation, so compare the projectors."""
+  scipy_linalg = pytest.importorskip("scipy.linalg")
+  A = _exact_rank(m, n, rank); Ad = A.astype(np.float64)
+  N, N_ref = L.null_space(A), scipy_linalg.null_space(Ad)
+  Q, Q_ref = L.orth(A), scipy_linalg.orth(Ad)
+  assert np.linalg.norm(N @ N.T - N_ref @ N_ref.T) <= 1e-2
+  assert np.linalg.norm(Q @ Q.T - Q_ref @ Q_ref.T) <= 1e-2
+
+
+def test_null_space_and_orth_of_zero():
+  Z = np.zeros((4, 6), f16)
+  N = L.null_space(Z)
+  assert N.shape == (6, 6) and relerr(N.T @ N, np.eye(6)) <= 1e-5      # everything is in the null space
+  assert L.orth(Z).shape == (4, 0)
+
+
+def test_null_space_and_orth_rcond():
+  A = f16(np.diag([8.0, 4.0, 0.5]))                                     # 0.5 / 8 = 0.0625
+  assert L.null_space(A).shape == (3, 0) and L.orth(A).shape == (3, 3)
+  N, Q = L.null_space(A, rcond=0.1), L.orth(A, rcond=0.1)
+  assert N.shape == (3, 1) and Q.shape == (3, 2)
+  assert np.abs(np.abs(N[:, 0]) - [0.0, 0.0, 1.0]).max() <= 1e-2
+
+
+def test_null_space_and_orth_reject():
+  for fn in (L.null_space, L.orth):
+    with pytest.raises(ValueError): fn(np.zeros(4, f16))                # not 2-D
+    with pytest.raises(ValueError): fn(np.zeros((2, 2, 2), f16))
