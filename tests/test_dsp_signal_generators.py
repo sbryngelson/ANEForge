@@ -55,3 +55,14 @@ def test_array_valued_width_and_duty():
 def test_chirp_unsupported_method_raises():
   with pytest.raises(ValueError):
     dsp.chirp(T, 1.0, 4.0, 2.0, method="quadratic")
+
+
+@pytest.mark.parametrize("name", ["sawtooth", "square"])
+@pytest.mark.parametrize("t", [np.pi, np.array([[0.0], [np.pi], [1.5 * np.pi]])])
+def test_signal_generators_broadcast_time_and_parameter(name, t):
+  v = np.array([0.25, 0.75])
+  result = getattr(dsp, name)(t, v)
+  expected = getattr(ss, name)(t, v)
+  assert result.shape == expected.shape
+  assert result.dtype == np.float32
+  np.testing.assert_allclose(result, expected, atol=1e-6)
