@@ -75,6 +75,26 @@ def erf(x: Tensor) -> Tensor:
   return x * _poly_in(x * x, _ERF_P)
 
 
+# erfinv / ndtri: deg-4 minimax of erfinv(x)/x in w = -log(1 - x^2), centered at w - 4.2, on w in
+# [0, 8.4]. One polynomial covers every fp16 |x| < 1 (w <= 6.9) and ndtri down to p = 2^-14 (w = 8.3).
+# No Newton step on `erf`: it multiplies the fp16 error of erf(z) by exp(z^2), and erf stops at |z| = 2.
+# Degree 5 is worse on the ANE: its leading coefficient (-9e-6) is below the fp16 normal range.
+_ERFINV_C = 4.2
+_ERFINV_W = [0.000118264, -0.000375532, -0.00749429, 0.226462, 1.90453]
+
+
+def erfinv(x: Tensor) -> Tensor:
+  """Inverse error function erfinv(x) for |x| < 1, as x * poly(-log(1 - x^2)); relative error ~2e-3 up to the last fp16 value below 1 (0.9995, where erfinv is 2.46). Odd, and exactly 0 at 0. Not defined at |x| = 1 (scipy returns +/-inf there)."""
+  w = ((_const(x, 1.0) - x) * (_const(x, 1.0) + x)).log() * -1.0     # 1 - |x| is exact in fp16 for |x| >= 1/2; 1 - x*x is not
+  return x * _horner(w.adds(-_ERFINV_C), _ERFINV_W)
+
+
+def ndtri(p: Tensor) -> Tensor:
+  """Inverse of the standard normal CDF for p in [2^-14, 1): maps uniform samples to Gaussian ones. This is sqrt(2) * erfinv(2p - 1) with 1 - (2p - 1)^2 taken as 4p(1 - p), because 2p - 1 rounds to -1 in fp16 for p < ~2.4e-4. Not defined at p = 0 or 1 (scipy returns +/-inf there)."""
+  w = (p * (_const(p, 1.0) - p) * 4.0).log() * -1.0
+  return (p * 2.0).adds(-1.0) * _horner(w.adds(-_ERFINV_C), _ERFINV_W) * float(np.sqrt(2.0))
+
+
 # expm1 / log1p - the small-argument cancellation pair
 
 def expm1(x: Tensor) -> Tensor:
@@ -258,7 +278,7 @@ def atanh(x: Tensor) -> Tensor:
 
 __all__ = [
     "sin", "cos", "sinh", "cosh", "asinh", "acosh", "atanh",
-    "erf", "erfc", "expm1", "log1p", "gamma", "lgamma", "gamma_via_lgamma",
+    "erf", "erfc", "erfinv", "ndtri", "expm1", "log1p", "gamma", "lgamma", "gamma_via_lgamma",
     "bessel_j0", "bessel_i0", "bessel_k0", "bessel_j1", "bessel_i1", "digamma", "beta", "exp_wide", "log_wide",
 ]
 
@@ -320,6 +340,14 @@ if __name__ == "__main__":
   odd = float(np.abs(out[0] + out[0][::-1]).max())     # erf(-x) == -erf(x)
   results.append(("erf (odd/zero)", "[-0.5, 0.5]", "abserr", max(z, odd),
                   "PASS; sign-symmetric and exactly 0 at the origin"))
+
+  # erfinv / ndtri - per-point relerr, up to the largest fp16 value below 1 and out to the lower tail
+  xs, out = run(erfinv, -0.9995, 0.9995)
+  e = float(np.abs(out / sp.erfinv(xs) - 1.0).max())
+  results.append(("erfinv", "[-.9995, .9995]", "relerr", e, f"PASS (~{e:.1e}); one polynomial, no Newton step"))
+  xs, out = run(ndtri, 2.0 ** -14, 0.45, geom=True)
+  e = float(np.abs(out / sp.ndtri(xs) - 1.0).max())
+  results.append(("ndtri", "[2^-14, 0.45]", "relerr", e, f"PASS (~{e:.1e}); 4p(1-p) keeps the tail that 2p-1 rounds away"))
 
   # expm1
   xs, out = run(expm1, -0.7, 0.7)
