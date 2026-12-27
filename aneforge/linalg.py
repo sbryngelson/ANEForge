@@ -880,6 +880,8 @@ def null_space(A, rcond=None):
 
   Singular values up to `rcond` * sigma_max count as zero. The default is max(m, n) * 1e-5, the
   tolerance matrix_rank uses: scipy's max(m, n) * eps is below what fp16 matmuls resolve.
+  Rounding a low-rank float A to fp16 can lift its zero singular values above that default (~1e-4 of
+  sigma_max at 8x8), so the basis comes back too small or empty; pass a larger `rcond`, e.g. 1e-3.
   The basis is the orthogonal complement of the kept right singular vectors, so a wide A needs no
   extra singular vectors. Full column rank gives shape [n, 0]. Oracle: scipy.linalg.null_space,
   up to a rotation of the basis."""
@@ -892,7 +894,8 @@ def null_space(A, rcond=None):
 def orth(A, rcond=None):
   """Orthonormal basis [m, rank] for the range (column space) of A [m,n], on the ANE.
 
-  Same `rcond` rule as null_space. A zero matrix gives shape [m, 0]. Oracle: scipy.linalg.orth,
+  Same `rcond` rule as null_space, and the same fp16 caveat: a low-rank float A may need a larger
+  `rcond` or the basis has extra columns. A zero matrix gives shape [m, 0]. Oracle: scipy.linalg.orth,
   up to a rotation of the basis."""
   A16 = np.asarray(A, f16)
   if A16.ndim != 2: raise ValueError(f"orth: expected 2-D; got shape {A16.shape}")
