@@ -135,10 +135,9 @@ def get_window(window, M: int) -> np.ndarray:
 
 # signal generators: host-side numpy waveform generators (scipy.signal semantics, period 2*pi).
 
-def sawtooth(t, width: float = 1.0) -> np.ndarray:
+def sawtooth(t, width: float | np.ndarray = 1.0) -> np.ndarray:
   """Periodic sawtooth/triangle waveform, period 2*pi (scipy.signal.sawtooth). `width` in [0,1] sets the rising fraction (1 = rising ramp, 0.5 = triangle, 0 = falling)."""
-  t = np.asarray(t, np.float64)
-  w = np.broadcast_to(np.asarray(width, np.float64), t.shape)
+  t, w = np.broadcast_arrays(np.asarray(t, np.float64), np.asarray(width, np.float64))
   tmod = np.mod(t, 2.0 * np.pi)
   valid = (w >= 0.0) & (w <= 1.0)
   rise = valid & (tmod < w * 2.0 * np.pi)
@@ -149,10 +148,9 @@ def sawtooth(t, width: float = 1.0) -> np.ndarray:
   return y.astype(np.float32)
 
 
-def square(t, duty: float = 0.5) -> np.ndarray:
+def square(t, duty: float | np.ndarray = 0.5) -> np.ndarray:
   """Periodic square wave, period 2*pi (scipy.signal.square): +1 for the first `duty` fraction of the cycle, -1 after. `duty` in [0,1]."""
-  t = np.asarray(t, np.float64)
-  w = np.broadcast_to(np.asarray(duty, np.float64), t.shape)
+  t, w = np.broadcast_arrays(np.asarray(t, np.float64), np.asarray(duty, np.float64))
   tmod = np.mod(t, 2.0 * np.pi)
   valid = (w >= 0.0) & (w <= 1.0)
   high = valid & (tmod < w * 2.0 * np.pi)
