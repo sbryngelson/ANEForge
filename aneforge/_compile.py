@@ -531,17 +531,28 @@ def _e_softmax(em, t, n, s):
   em.line(f'{em.ty(t.shape)} {n} = softmax(axis = {n}_ax, x = {s[0]})[name = string("{n}")];')
 
 
-@op("l2_norm")
-def _e_l2_norm(em, t, n, s):
-  # x / max(reduce_l2_norm(x), eps); eps is a safe-divide floor.
-  ax, eps = t.attrs["axis"], float(np.float16(t.attrs["eps"] ** 0.5)).hex()
-  red_shape = tuple(1 if i == ax else d for i, d in enumerate(t.shape))
+def _unit_l2(em, t, n, x, ax, floor, out):
+  """Emit `out = x / max(||x||, floor)` along `ax`. reduce_l2_norm squares in fp16, so a norm above 256 overflows
+  to inf and the slice divides to zeros (measured on H13). Divide by m = max(max|x|, floor) first: the entries are
+  then <= 1, and max(||x||, floor) == m * max(||x/m||, 1), so the floor becomes exactly 1."""
+  red = em.ty(tuple(1 if i == ax else d for i, d in enumerate(t.shape)))
   em.line(f'tensor<int32,[1]> {n}_ax = const()[name=string("{n}_ax"), val=tensor<int32,[1]>([{ax}])];')
   em.line(f'bool {n}_kd = const()[name=string("{n}_kd"), val=bool(true)];')
-  em.line(f'{em.ty(red_shape)} {n}_nrm = reduce_l2_norm(axes={n}_ax, keep_dims={n}_kd, x={s[0]})[name=string("{n}_nrm")];')
-  em.line(f'fp16 {n}_ep = const()[name=string("{n}_ep"), val=fp16({eps})];')
-  em.line(f'{em.ty(red_shape)} {n}_sn = maximum(x={n}_nrm, y={n}_ep)[name=string("{n}_sn")];')
-  em.line(f'{em.ty(t.shape)} {n} = real_div(x={s[0]}, y={n}_sn)[name=string("{n}")];')
+  em.line(f'fp16 {n}_ep = const()[name=string("{n}_ep"), val=fp16({float(np.float16(floor)).hex()})];')
+  em.line(f'fp16 {n}_one = const()[name=string("{n}_one"), val=fp16(0x1p+0)];')
+  em.line(f'{em.ty(t.shape)} {n}_ab = abs(x={x})[name=string("{n}_ab")];')
+  em.line(f'{red} {n}_mx = reduce_max(axes={n}_ax, keep_dims={n}_kd, x={n}_ab)[name=string("{n}_mx")];')
+  em.line(f'{red} {n}_m = maximum(x={n}_mx, y={n}_ep)[name=string("{n}_m")];')
+  em.line(f'{em.ty(t.shape)} {n}_u = real_div(x={x}, y={n}_m)[name=string("{n}_u")];')
+  em.line(f'{red} {n}_nrm = reduce_l2_norm(axes={n}_ax, keep_dims={n}_kd, x={n}_u)[name=string("{n}_nrm")];')
+  em.line(f'{red} {n}_sn = maximum(x={n}_nrm, y={n}_one)[name=string("{n}_sn")];')
+  em.line(f'{em.ty(t.shape)} {out} = real_div(x={n}_u, y={n}_sn)[name=string("{out}")];')
+
+
+@op("l2_norm")
+def _e_l2_norm(em, t, n, s):
+  # x / max(||x||, eps); eps is a safe-divide floor.
+  _unit_l2(em, t, n, s[0], t.attrs["axis"], t.attrs["eps"] ** 0.5, n)
 
 
 @op("pixel_shuffle")
@@ -740,17 +751,9 @@ def _e_rms_norm(em, t, n, s):
   # RMS-norm via fused reduce_l2_norm over the last axis: rms(x) = x*sqrt(D)/sqrt(sum(x^2))*g
   # (sqrt(D) folds into gamma, eps is a safe-divide floor).
   D = t.shape[-1]
-  ax = len(t.shape) - 1
   gw = (t.attrs["gamma"].reshape(1, D).astype(np.float32) * float(np.sqrt(D)))
   g2 = em.weight(f"{n}_g", gw, allow_int8=False)
-  flo = float(np.float16((D * float(t.attrs["eps"])) ** 0.5)).hex()
-  red_shape = tuple(1 if i == ax else d for i, d in enumerate(t.shape))
-  em.line(f'tensor<int32,[1]> {n}_ax = const()[name=string("{n}_ax"), val=tensor<int32,[1]>([{ax}])];')
-  em.line(f'bool {n}_kd = const()[name=string("{n}_kd"), val=bool(true)];')
-  em.line(f'{em.ty(red_shape)} {n}_nrm = reduce_l2_norm(axes={n}_ax, keep_dims={n}_kd, x={s[0]})[name=string("{n}_nrm")];')
-  em.line(f'fp16 {n}_ep = const()[name=string("{n}_ep"), val=fp16({flo})];')
-  em.line(f'{em.ty(red_shape)} {n}_sn = maximum(x={n}_nrm, y={n}_ep)[name=string("{n}_sn")];')
-  em.line(f'{em.ty(t.shape)} {n}_dv = real_div(x={s[0]}, y={n}_sn)[name=string("{n}_dv")];')
+  _unit_l2(em, t, n, s[0], len(t.shape) - 1, (D * float(t.attrs["eps"])) ** 0.5, f"{n}_dv")
   em.line(f'{em.ty(t.shape)} {n} = mul(x={n}_dv, y={g2})[name=string("{n}")];')
 
 
