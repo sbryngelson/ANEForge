@@ -501,12 +501,42 @@ def _e_upsample(em, t, n, s):
       f'scale_factor_width = int32({sc}), x = {s[0]})[name = string("{n}")];')
 
 
+def _is_const(t: Tensor) -> bool:
+  """True when `t` is computed from baked constants alone (the compiler folds it to one)."""
+  todo, seen = [t], set()
+  while todo:
+    u = todo.pop()
+    if id(u) in seen: continue
+    seen.add(id(u))
+    if not u.srcs and u.op != "const_array": return False
+    todo.extend(u.srcs)
+  return True
+
+
+def _emit_concat(em, n, ax, vals):
+  """Emit `n = concat(vals)` along `ax`; vals are (name, shape, is_const). At batch > 1 the ANE writes only the
+  first constant of a concat and leaves the others zero or stale (#359, measured on H13 and an M5 Pro), so join
+  outward from the first computed value with at most one constant per concat."""
+  em.line(f'int32 {n}_ax = const()[name = string("{n}_ax"), val = int32({ax})];')
+  em.line(f'bool {n}_il = const()[name = string("{n}_il"), val = bool(false)];')
+
+  def join(out, vs):
+    sh = tuple(sum(v[1][ax] for v in vs) if i == ax else d for i, d in enumerate(vs[0][1]))
+    em.line(f'{em.ty(sh)} {out} = concat(axis = {n}_ax, interleave = {n}_il, '
+        f'values = ({", ".join(v[0] for v in vs)}))[name = string("{out}")];')
+    return (out, sh, False)
+  k = next((i for i, v in enumerate(vals) if not v[2]), None)
+  if k is None or sum(v[2] for v in vals) < 2: return join(n, vals)
+  cur, steps = [vals[k]], 0
+  for v, right in [(v, True) for v in vals[k + 1:]] + [(v, False) for v in reversed(vals[:k])]:
+    if v[2] and any(c[2] for c in cur): cur, steps = [join(f"{n}_c{steps}", cur)], steps + 1
+    cur = [*cur, v] if right else [v, *cur]
+  join(n, cur)
+
+
 @op("concat")
 def _e_concat(em, t, n, s):
-  em.line(f'int32 {n}_ax = const()[name = string("{n}_ax"), val = int32({t.attrs["axis"]})];')
-  em.line(f'bool {n}_il = const()[name = string("{n}_il"), val = bool(false)];')
-  em.line(f'{em.ty(t.shape)} {n} = concat(axis = {n}_ax, interleave = {n}_il, '
-      f'values = ({", ".join(s)}))[name = string("{n}")];')
+  _emit_concat(em, n, t.attrs["axis"], [(a, tuple(u.shape), _is_const(u)) for a, u in zip(s, t.srcs)])
 
 
 @op("reduce_mean", "reduce_sum", "reduce_max", "reduce_min",
@@ -624,7 +654,13 @@ def _e_slice_by_size(em, t, n, s):
 
 @op("stack")
 def _e_stack(em, t, n, s):
-  em.line(f'int32 {n}_ax = const()[name = string("{n}_ax"), val = int32({t.attrs["axis"]})];')
+  ax, const = t.attrs["axis"], [_is_const(u) for u in t.srcs]
+  if sum(const) >= 2 and not all(const):                       # stack drops constants like concat does
+    one = tuple(1 if i == ax else d for i, d in enumerate(t.shape))
+    em.line(f'tensor<int32, [{len(one)}]> {n}_sh = const()[name = string("{n}_sh"), val = tensor<int32, [{len(one)}]>({list(one)})];')
+    for i, a in enumerate(s): em.line(f'{em.ty(one)} {n}_e{i} = reshape(shape = {n}_sh, x = {a})[name = string("{n}_e{i}")];')
+    return _emit_concat(em, n, ax, [(f"{n}_e{i}", one, c) for i, c in enumerate(const)])
+  em.line(f'int32 {n}_ax = const()[name = string("{n}_ax"), val = int32({ax})];')
   em.line(f'{em.ty(t.shape)} {n} = stack(axis = {n}_ax, values = ({", ".join(s)}))[name = string("{n}")];')
 
 
