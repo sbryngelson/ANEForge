@@ -100,7 +100,7 @@ PixelShuffle/PixelUnshuffle use the PyTorch (channel-major) convention; ChannelT
 These are paths Apple's MIL frontend rejects entirely.
 
 - `cross_product` - 3-vector cross product (`cross(x, z)`), both inputs length-3, returns `(3,)`; matches `numpy.cross`.
-- `cross_correlation` - valid (no-flip) cross-correlation of single-channel map `x` `[H,W]` with `template` `[Th,Tw]`: `y[i,j] = sum_{u,v} x[i+u, j+v] * template[u,v]` over `(H-Th+1) x (W-Tw+1)`. True correlation (template not flipped).
+- `cross_correlation` - valid (no-flip) cross-correlation of single-channel map `x` `[H,W]` with `template` `[Th,Tw]`: `y[i,j] = sum_{u,v} x[i+u, j+v] * template[u,v]` over `(H-Th+1) x (W-Tw+1)`. True correlation (template not flipped). The native layer is only right up to template width 7 on H13 (8 on an M5 Pro), so wider templates run as column tiles of width <= 7, one dispatch each, and are summed.
 - `cost_volume` - L1 stereo/optical-flow matching cost: `aux` length-Wa, `ref` length-Wr with `Wr >= Wa + R`, returns `(R+1, Wa)` where `cost[d,x] = |aux[x] - ref[x+d]|`. (write_model maps width->ref_width, template_width->aux_width.)
 - `fps` - FurthestPointSampling: greedily pick `CentroidCount` maximally-far-apart points (seeded at index 0). `points` `(N,3)` -> `(k,3)`. L2-only on this arch regardless of `DistanceMetric`; arch limits `k<=1024`, `N<=8192`.
 - `radius_search` - L2 ball-query membership: `points` `(N,3)`, `centroids` `(Nc,3)` -> `(N,Nc)` uint8 membership matrix (`[i,j]==1` iff `points[i]` within L2 `radius` of `centroids[j]`). Output is `[Np rows x Nc cols]`, 2 bytes per W-cell, low byte = membership flag.
