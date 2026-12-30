@@ -64,6 +64,15 @@ def test_missing_slice_result_is_not_a_measured_null_cliff():
   assert "| ~32759 | - | &#60;= 2048 |" in agg.render([r])
 
 
+def test_slice_non_finite_at_lower_bound_is_not_reported_as_exact():
+  r = report()
+  probe = r["steps"][-1]["result"]["slice_saturation"]
+  probe["note"] = "already non-finite at lo=3000"
+  assert "| ~32759 | fails at &#60;= 3000 |" in agg.render([r])
+  probe["note"] = "still finite at hi=60000 (no cliff in range)"
+  assert "| ~32759 | exact (no clamp) |" in agg.render([r])
+
+
 def test_check_does_not_rewrite_stale_table(tmp_path, monkeypatch):
   table = tmp_path / "compatibility.md"
   monkeypatch.setattr(agg, "CANARY_DIR", tmp_path)
