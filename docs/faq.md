@@ -2,6 +2,8 @@
 
 ## "Will this work on my machine?"
 
+Check the [compatibility table](compatibility.md) for the latest canary results on your chip and macOS build.
+
 Verified on M5 Pro and M1 Max (macOS 26.5), and on M5 Pro under macOS 27.2. Should work on any Apple Silicon
 Mac (M1, M2, M3, M4, M5 - all variants) running macOS 14+. ANEForge
 maps each M-generation to a compiler family `M(n) = H(n+12)` (M1 = H13,
