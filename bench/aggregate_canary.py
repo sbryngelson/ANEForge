@@ -35,12 +35,7 @@ def _row(chip, build, report):
   limits = results.get("program_limits", {})
   numeric = results.get("numeric_cliffs", {})
   matmul, saturation, reduce = _fmt_cliff(numeric)
-  # _bisect_cliff returns a null cliff at either end of the tested range.
-  probe = numeric.get("slice_saturation", {})
-  note = probe.get("note") or ""
-  if "cliff" not in probe: saturation = None
-  elif probe["cliff"] is None and note.startswith("already non-finite at lo="):
-    saturation = "fails at <= " + note.removeprefix("already non-finite at lo=")
+  if "cliff" not in numeric.get("slice_saturation", {}): saturation = None
   cells = [
     chip, f"{env.get('macos_version') or 'unknown'} ({build})",
     f"{gate['green']}/{gate['total']}" if gate else None,

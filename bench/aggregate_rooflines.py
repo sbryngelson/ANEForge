@@ -76,8 +76,17 @@ def _fmt_cliff(nc: dict) -> tuple[str, str, str]:
     mm = nc.get("matmul_saturation", {}).get("by_K", [{}])
     mm_val = mm[0].get("cliff") if mm else None
     matmul = f"~{mm_val:.0f}" if isinstance(mm_val, (int, float)) else "n/a"
-    sl = nc.get("slice_saturation", {}).get("cliff")
-    slice_cell = "exact (no clamp)" if sl is None else f"clamp @ {sl:.0f}"
+    probe = nc.get("slice_saturation", {})
+    sl, note = probe.get("cliff"), probe.get("note") or ""
+    low = "already non-finite at lo="   # _bisect_cliff returns a null cliff at either end of its range
+    if "cliff" not in probe:
+        slice_cell = "n/a"
+    elif sl is not None:
+        slice_cell = f"clamp @ {sl:.0f}"
+    elif note.startswith(low):
+        slice_cell = f"fails at <= {note[len(low):]}"
+    else:
+        slice_cell = "exact (no clamp)"
     rex = nc.get("reduce_exactness", {}).get("last_all_exact")
     reduce_cell = f"<= {rex}" if rex is not None else "n/a"
     return (matmul, slice_cell, reduce_cell)
