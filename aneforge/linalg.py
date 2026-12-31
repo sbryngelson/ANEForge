@@ -606,14 +606,21 @@ def solve_triangular(A, b, lower: bool = True):
   return (y.ravel() if vec else y).astype(np.float32)
 
 
+_TRIDIAG_MAX_N = 256   # largest n seen to finish compiling; n = 512 ran 15+ min and blocked every other ANE compile
+
+
 def solve_tridiagonal(lower, diag, upper, b):
   """Solve T x = b for tridiagonal T by the Thomas algorithm on the ANE (forward elimination, then
   back substitution), unrolled row by row into one fused graph the way `solve_triangular` is.
 
   `diag` is the main diagonal [n]; `lower` and `upper` are the sub- and super-diagonals [n-1]
   (T[i+1, i] = lower[i], T[i, i+1] = upper[i]). `b` is a vector [n] or a matrix [n, m] of right-hand
-  sides solved together; a 1-D `b` returns shape [n], a 2-D one returns [n, m]. O(n) work against the
-  O(n^2) graph of a dense triangular solve.
+  sides solved together; a 1-D `b` returns shape [n], a 2-D one returns [n, m].
+
+  The graph is O(n) ops against the O(n^2) of a dense triangular solve, but it is one long dependent
+  chain and the time to compile it grows roughly as n^3. Measured on an M5 Pro (macOS 27.3.1): 4 s at
+  n = 64, 34 s at 129, 5 min 41 s at 256. The compile is cached, so only the first call for a given
+  (n, m) pays it. n above 256 raises ValueError.
 
   It does not pivot, so it expects a diagonally dominant T (|diag[i]| >= |lower[i-1]| + |upper[i]|,
   as in 1-D implicit PDE steps and spline systems); otherwise a small pivot can blow up in fp16."""
@@ -625,6 +632,9 @@ def solve_tridiagonal(lower, diag, upper, b):
   b_in = np.asarray(b, f16)
   if b_in.ndim not in (1, 2) or b_in.shape[0] != n:
     raise ValueError(f"solve_tridiagonal: b must be [n] or [n, m] with n={n}; got shape {b_in.shape}")
+  if n > _TRIDIAG_MAX_N:
+    raise ValueError(f"solve_tridiagonal: n={n} is above the limit of {_TRIDIAG_MAX_N}; ANE compile time grows "
+                     f"roughly as n^3 (minutes at n=256). Use scipy.linalg.solve_banded on the host.")
   vec = b_in.ndim == 1
   b16 = b_in.reshape(n, -1); m = b16.shape[1]
   z = np.zeros(1, f16)
@@ -1102,7 +1112,7 @@ def main():
   print("-" * 90)
   print("SOLVE_TRIDIAGONAL  (diagonally dominant, Thomas)  -  vs scipy.linalg.solve_banded + residual")
   print("-" * 90)
-  for n in (8, 64, 256):
+  for n in (8, 64, 128):   # first compile at 128 takes about 30 s, at 256 minutes
     lo, up = f16(rng.standard_normal(n - 1)), f16(rng.standard_normal(n - 1))
     d = f16(np.abs(np.r_[0, lo]) + np.abs(np.r_[up, 0]) + 1.0)
     b = f16(rng.standard_normal(n))

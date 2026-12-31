@@ -362,6 +362,7 @@ def test_solve_tridiagonal_rejects():
   with pytest.raises(ValueError): L.solve_tridiagonal(ones(3), ones(4), ones(2), ones(4))   # lower too long
   with pytest.raises(ValueError): L.solve_tridiagonal(ones(3), ones(4), ones(3), ones(5))   # b rows != n
   with pytest.raises(ValueError): L.solve_tridiagonal(ones(0), np.ones((1, 1), f16), ones(0), ones(1))   # diag not 1-D
+  with pytest.raises(ValueError, match="limit"): L.solve_tridiagonal(ones(256), ones(257), ones(256), ones(257))   # compile cost
 
 
 @pytest.mark.parametrize("n", [4, 6, 8])
