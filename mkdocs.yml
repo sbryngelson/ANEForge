@@ -80,6 +80,7 @@ nav:
       - Dispatch backends: dispatch.md
       - e5rt dispatch reference: e5rt-dispatch-reference.md
   - Know what works:
+      - Chip and macOS compatibility: compatibility.md
       - Capabilities: capabilities.md
       - Op catalog: op-catalog.md
       - ONNX import: onnx.md
