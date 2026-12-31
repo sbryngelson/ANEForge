@@ -398,11 +398,12 @@ def _grid(entries: dict, n: int, zero):
                     for i in range(n)], axis=0)
 
 
-def _els_routed(Xt, n: int):
+def _els_routed(Xt, n: int, w: int = 0):
   """Element accessor el(i, j) routed off the width axis (row slice + transpose + slice).
     A width-offset slice rides the A13/A14 x16 crop-DMA, saturating |value| > 4094 to
-    +/-inf; routing keeps every begin's last axis at 0, restoring the full fp16 span."""
-  rows = [Xt.slice_by_size([i, 0], [1, n]).transpose([1, 0]) for i in range(n)]
+    +/-inf; routing keeps every begin's last axis at 0, restoring the full fp16 span.
+    Xt is [n, w] (w defaults to n, a square matrix)."""
+  rows = [Xt.slice_by_size([i, 0], [1, w or n]).transpose([1, 0]) for i in range(n)]
   return lambda i, j: rows[i].slice_by_size([j, 0], [1, 1])
 
 
@@ -602,6 +603,53 @@ def solve_triangular(A, b, lower: bool = True):
     X[i] = s / el(i, i)
   out = af.concat([X[i] for i in range(n)], axis=0)
   y = _solve_once(out, A16, b16).reshape(n, m)
+  return (y.ravel() if vec else y).astype(np.float32)
+
+
+_TRIDIAG_MAX_N = 256   # largest n seen to finish compiling; n = 512 ran 15+ min and blocked every other ANE compile
+
+
+def solve_tridiagonal(lower, diag, upper, b):
+  """Solve T x = b for tridiagonal T by the Thomas algorithm on the ANE (forward elimination, then
+  back substitution), unrolled row by row into one fused graph the way `solve_triangular` is.
+
+  `diag` is the main diagonal [n]; `lower` and `upper` are the sub- and super-diagonals [n-1]
+  (T[i+1, i] = lower[i], T[i, i+1] = upper[i]). `b` is a vector [n] or a matrix [n, m] of right-hand
+  sides solved together; a 1-D `b` returns shape [n], a 2-D one returns [n, m].
+
+  The graph is O(n) ops against the O(n^2) of a dense triangular solve, but it is one long dependent
+  chain and the time to compile it grows roughly as n^3. Measured on an M5 Pro (macOS 27.3.1): 4 s at
+  n = 64, 34 s at 129, 5 min 41 s at 256. The compile is cached, so only the first call for a given
+  (n, m) pays it. n above 256 raises ValueError.
+
+  It does not pivot, so it expects a diagonally dominant T (|diag[i]| >= |lower[i-1]| + |upper[i]|,
+  as in 1-D implicit PDE steps and spline systems); otherwise a small pivot can blow up in fp16."""
+  d16 = np.asarray(diag, f16); n = d16.shape[0] if d16.ndim == 1 else 0
+  lo16, up16 = np.asarray(lower, f16), np.asarray(upper, f16)
+  if n < 1 or lo16.shape != (n - 1,) or up16.shape != (n - 1,):
+    raise ValueError(f"solve_tridiagonal: need diag [n] and lower, upper [n-1]; got diag {d16.shape}, "
+                     f"lower {lo16.shape}, upper {up16.shape}")
+  b_in = np.asarray(b, f16)
+  if b_in.ndim not in (1, 2) or b_in.shape[0] != n:
+    raise ValueError(f"solve_tridiagonal: b must be [n] or [n, m] with n={n}; got shape {b_in.shape}")
+  if n > _TRIDIAG_MAX_N:
+    raise ValueError(f"solve_tridiagonal: n={n} is above the limit of {_TRIDIAG_MAX_N}; ANE compile time grows "
+                     f"roughly as n^3 (minutes at n=256). Use scipy.linalg.solve_banded on the host.")
+  vec = b_in.ndim == 1
+  b16 = b_in.reshape(n, -1); m = b16.shape[1]
+  z = np.zeros(1, f16)
+  band = np.stack([np.concatenate([z, lo16]), d16, np.concatenate([up16, z])], axis=1)   # row i: [a_i, d_i, c_i]
+  Bt = af.input((n, 3)); bt = af.input((n, m))
+  el = _els_routed(Bt, n, 3)
+  bl = lambda i: bt.slice_by_size([i, 0], [1, m])
+  cp, dp = [el(0, 2) / el(0, 1)], [bl(0) / el(0, 1)]     # modified super-diagonal c', right-hand side d'
+  for i in range(1, n):
+    a = el(i, 0); piv = el(i, 1) - a * cp[i - 1]
+    cp.append(el(i, 2) / piv); dp.append((bl(i) - a * dp[i - 1]) / piv)
+  X = [dp[n - 1]]
+  for i in range(n - 2, -1, -1): X.append(dp[i] - cp[i] * X[-1])
+  out = af.concat(X[::-1], axis=0)
+  y = _solve_once(out, band, b16).reshape(n, m)
   return (y.ravel() if vec else y).astype(np.float32)
 
 
@@ -1058,6 +1106,21 @@ def main():
     N_ref, Q_ref = scipy.linalg.null_space(A_ns.astype(np.float64)), scipy.linalg.orth(A_ns.astype(np.float64))
     print(f"  {m}x{n} rank {r}:  null {N.shape} proj relerr={_relerr(N @ N.T, N_ref @ N_ref.T):.3e}  "
           f"orth {Q.shape} proj relerr={_relerr(Q @ Q.T, Q_ref @ Q_ref.T):.3e}")
+  print()
+
+  # ---------------- tridiagonal (Thomas) ------------------------------ #
+  print("-" * 90)
+  print("SOLVE_TRIDIAGONAL  (diagonally dominant, Thomas)  -  vs scipy.linalg.solve_banded + residual")
+  print("-" * 90)
+  for n in (8, 64, 128):   # first compile at 128 takes about 30 s, at 256 minutes
+    lo, up = f16(rng.standard_normal(n - 1)), f16(rng.standard_normal(n - 1))
+    d = f16(np.abs(np.r_[0, lo]) + np.abs(np.r_[up, 0]) + 1.0)
+    b = f16(rng.standard_normal(n))
+    x = solve_tridiagonal(lo, d, up, b)
+    ab = np.zeros((3, n)); ab[0, 1:] = up; ab[1] = d; ab[2, :-1] = lo
+    T = np.diag(d.astype(np.float64)) + np.diag(lo.astype(np.float64), -1) + np.diag(up.astype(np.float64), 1)
+    print(f"  n={n:>3}:  relerr vs solve_banded={_relerr(x, scipy.linalg.solve_banded((1, 1), ab, b.astype(np.float64))):.3e}  "
+          f"residual |T x - b|/|b|={_relerr(T @ x, b):.3e}")
   print()
 
   # ---------------- verdict ---------------------------------------------- #

@@ -312,6 +312,59 @@ def test_solve_triangular_vector_shape_unchanged():
   assert L.solve_triangular(f16(T), f16(r.standard_normal(n))).shape == (n,)
 
 
+def _tridiag(n, seed, peak=None):
+  """A diagonally dominant tridiagonal system (mixed-sign diagonal), fp16-stored: (lower, diag, upper, T).
+  `peak` rescales so the largest entry (a diagonal one, by dominance) has that magnitude."""
+  r = np.random.default_rng(seed)
+  lo, up = r.standard_normal(n - 1), r.standard_normal(n - 1)
+  d = (np.abs(np.r_[0.0, lo]) + np.abs(np.r_[up, 0.0]) + 1.0 + r.random(n)) * r.choice([-1.0, 1.0], n)
+  s = 1.0 if peak is None else peak / np.abs(d).max()
+  lo, d, up = f16(lo * s), f16(d * s), f16(up * s)
+  T = np.diag(d.astype(np.float64)) + np.diag(lo.astype(np.float64), -1) + np.diag(up.astype(np.float64), 1)
+  return lo, d, up, T
+
+
+@pytest.mark.parametrize("n", [1, 2, 8, 64])
+def test_solve_tridiagonal_residual(n):
+  # reference-free: the dense T times the solution reproduces b
+  lo, d, up, T = _tridiag(n, 50 + n)
+  b = f16(np.random.default_rng(60 + n).standard_normal(n))
+  x = L.solve_tridiagonal(lo, d, up, b)
+  assert x.shape == (n,)
+  assert relerr(T @ x, b) <= 5e-3, f"residual {relerr(T @ x, b)}"
+
+
+@pytest.mark.parametrize("n,m", [(8, 1), (32, 1), (16, 4)])
+def test_solve_tridiagonal_matches_scipy(n, m):
+  scipy_linalg = pytest.importorskip("scipy.linalg")
+  lo, d, up, T = _tridiag(n, 70 + n)
+  B = f16(np.random.default_rng(80 + n).standard_normal((n, m)))
+  b = B[:, 0] if m == 1 else B
+  ab = np.zeros((3, n)); ab[0, 1:] = up; ab[1] = d; ab[2, :-1] = lo   # solve_banded's (1, 1) band layout
+  ref = scipy_linalg.solve_banded((1, 1), ab, b.astype(np.float64))
+  got = L.solve_tridiagonal(lo, d, up, b)
+  assert got.shape == b.shape
+  assert relerr(got, ref) <= 5e-3, f"vs solve_banded: relerr {relerr(got, ref)}"
+  assert relerr(T @ got, b) <= 5e-3
+
+
+def test_solve_tridiagonal_large_entries():
+  # entries above the slice-x16 saturation threshold: the routed band accessor keeps the solve finite
+  lo, d, up, T = _tridiag(16, 90, peak=5000.0)
+  x = np.random.default_rng(91).standard_normal(16)
+  b = f16(T @ x)
+  y = L.solve_tridiagonal(lo, d, up, b)
+  assert np.isfinite(y).all() and relerr(y, x) <= 1e-2
+
+
+def test_solve_tridiagonal_rejects():
+  ones = lambda k: np.ones(k, f16)
+  with pytest.raises(ValueError): L.solve_tridiagonal(ones(3), ones(4), ones(2), ones(4))   # lower too long
+  with pytest.raises(ValueError): L.solve_tridiagonal(ones(3), ones(4), ones(3), ones(5))   # b rows != n
+  with pytest.raises(ValueError): L.solve_tridiagonal(ones(0), np.ones((1, 1), f16), ones(0), ones(1))   # diag not 1-D
+  with pytest.raises(ValueError, match="limit"): L.solve_tridiagonal(ones(256), ones(257), ones(256), ones(257))   # compile cost
+
+
 @pytest.mark.parametrize("n", [4, 6, 8])
 def test_solve_matches_numpy(n):
   # general (non-symmetric) A: this is the path conjugate_gradient cannot take
