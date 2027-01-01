@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import aneforge as af  # noqa: E402
-from aneforge.fft import fft, ifft, fft_plan, ifft_plan  # noqa: E402
+from aneforge.fft import _factor, fft, ifft, fft_plan, ifft_plan  # noqa: E402
 
 
 # windows: short constant vectors, computed host-side, applied as fp16 muls.
@@ -546,6 +546,55 @@ def hilbert(x):
   return y_re.astype(np.float32), y_im.astype(np.float32)
 
 
+# Longest FFT, and largest single dense-DFT stage, that compile for the ANE (measured on M5 Pro).
+_FFT_MAX_LEN = 65536
+_FFT_MAX_STAGE = 16384
+
+
+def resample(x, num: int) -> np.ndarray:
+  """Resample a real signal to `num` samples by the FFT method (scipy.signal.resample).
+
+  The one-sided spectrum of `x` (flattened) is truncated or zero-padded to the new length, then
+  inverse-transformed, so the signal is treated as periodic. Both FFTs run on the ANE at exactly
+  len(x) and `num` points (a prime length is one dense DFT, as elsewhere in aneforge.fft).
+  `num == len(x)` returns a copy. The fp16 error scales with the whole input, not with what is kept,
+  so cutting a long signal to a few samples is the least accurate case in relative terms.
+  NaN or Inf in `x` makes the whole result NaN, as in scipy. A transform length above 65536, or with a
+  prime factor above 16384, does not compile for the ANE and raises ValueError.
+  """
+  if np.iscomplexobj(x):
+    raise ValueError("resample: x must be real")
+  x = np.array(x, np.float32).ravel()                    # always a copy
+  L = x.shape[0]
+  if L == 0:
+    raise ValueError("resample: x is empty")
+  if isinstance(num, bool) or not isinstance(num, (int, np.integer)) or num < 1:
+    raise ValueError(f"resample: num must be a positive integer; got {num!r}")
+  num = int(num)
+  if num == L: return x
+  if L == 1: return np.full(num, x[0], np.float32)       # a single sample is a constant signal
+  if num == 1: return np.array([np.mean(x, dtype=np.float64)], np.float32)   # only DC survives
+  for name, N in (("len(x)", L), ("num", num)):
+    if N > _FFT_MAX_LEN or max(_factor(N)) > _FFT_MAX_STAGE:
+      raise ValueError(f"resample: {name}={N} is too long for the ANE FFT (max {_FFT_MAX_LEN}, "
+                       f"with no prime factor above {_FFT_MAX_STAGE})")
+  if not np.isfinite(x).all(): return np.full(num, np.nan, np.float32)   # the ANE iFFT would return finite garbage
+  Xr, Xi = _fft_scaled(x, None, L)
+  n = min(num, L)
+  h = n // 2 + 1                                         # bins both lengths share
+  Yr = np.zeros(num // 2 + 1); Yi = np.zeros(num // 2 + 1)
+  Yr[:h] = Xr[:h]; Yi[:h] = Xi[:h]
+  if n % 2 == 0:
+    # the bin at n/2 is Nyquist on the shorter side only: folding (down) doubles it, splitting (up) halves it
+    g = 2.0 if num < L else 0.5
+    Yr[n // 2] *= g; Yi[n // 2] *= g
+  Yi[0] = 0.0
+  if num % 2 == 0: Yi[-1] = 0.0                          # real output, as numpy.fft.irfft
+  tail = slice((num - 1) // 2, 0, -1)                    # Y[num-k] = conj(Y[k])
+  y = _ifft_real_scaled(np.concatenate([Yr, Yr[tail]]), np.concatenate([Yi, -Yi[tail]]), num)
+  return (y * (num / L)).astype(np.float32)
+
+
 def detrend(x, type: str = "linear", axis: int = -1) -> np.ndarray:  # noqa: A002
   """Remove linear or constant trend along `axis` from `x`. Matches scipy.signal.detrend."""
   if type not in ("linear", "constant", "l", "c"):
@@ -577,7 +626,7 @@ __all__ = [
   "flattop", "blackmanharris", "nuttall", "cosine", "gaussian", "get_window",
   "sawtooth", "square", "chirp",
   "fir_filter", "fft_convolve", "freq_filter", "stft", "istft", "spectrogram",
-  "correlate", "autocorrelate", "iir_filter", "hilbert", "detrend",
+  "correlate", "autocorrelate", "iir_filter", "hilbert", "resample", "detrend",
 ]
 
 
@@ -771,6 +820,16 @@ def _selftest():
     _, sz_im = hilbert(np.sin(tt).astype(np.float32))
     record("hilbert(sin->-cos)", _relerr(sz_im, -np.cos(tt.astype(np.float64))), "GOOD", "phase shift -90 deg")
 
+  # ---- FFT resampling: band-limited round trip, then vs scipy.signal.resample #
+  rt = 2.0 * np.pi * np.arange(256) / 256
+  rs = (np.sin(3 * rt) + 0.5 * np.cos(11 * rt)).astype(np.float32)
+  record("resample(256->640->256)", _relerr(resample(resample(rs, 640), 256), rs), "GOOD", "band-limited round trip")
+  if have_scipy:
+    for m, num in ((256, 384), (256, 101)):
+      rx = rng.standard_normal(m).astype(np.float32)
+      record(f"resample({m}->{num})", _relerr(resample(rx, num), ss.resample(rx.astype(np.float64), num)),
+             "GOOD", "vs scipy.signal.resample")
+
   # ---- IIR: arch-limited fixed-unroll (truncated impulse response FIR) ------ #
   if have_scipy:
     # a resonant (high-Q) bandpass: long, slowly-decaying impulse response, so
@@ -804,6 +863,7 @@ def _selftest():
   print("    * fft_convolve - linear convolution via the matmul-FFT (single-block / overlap-add).")
   print("    * freq_filter  - FFT -> brick-wall spectral mask -> iFFT (lowpass/highpass/band).")
   print("    * stft/istft/spectrogram - framed FFTs; istft overlap-adds and divides by window^2.")
+  print("    * resample     - FFT -> truncate or zero-pad the spectrum -> iFFT.")
   print("    * correlate/autocorrelate - CrossCorrelation bridge (conv without the flip).")
   print("    All feed-forward, every stage a matmul/conv/elementwise map; fp16-clean (~1e-3),")
   print("    flat in length (wide accumulator). FIR + FFT-based DSP FIT THE ANE.")
