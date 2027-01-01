@@ -298,6 +298,18 @@ def _ifft_real_scaled(Yr: np.ndarray, Yi: np.ndarray, N: int, iplan=None) -> np.
   return _ifft_scaled(Yr, Yi, N, iplan)[0]
 
 
+# Longest FFT, and largest single dense-DFT stage, that compile for the ANE (measured on M5 Pro).
+_FFT_MAX_LEN = 65536
+_FFT_MAX_STAGE = 16384
+
+
+def _check_fft_len(what: str, N: int) -> None:
+  """Raise ValueError if a length-N FFT does not compile for the ANE; `what` names the function and argument."""
+  if N > _FFT_MAX_LEN or max(_factor(N)) > _FFT_MAX_STAGE:
+    raise ValueError(f"{what}={N} is too long for the ANE FFT (max {_FFT_MAX_LEN}, "
+                     f"with no prime factor above {_FFT_MAX_STAGE})")
+
+
 def _fft_conv_block(x: np.ndarray, h: np.ndarray, N: int) -> np.ndarray:
   """One-block FFT convolution at transform size N (>= len(x)+len(h)-1)."""
   L, K = x.shape[0], h.shape[0]
@@ -523,13 +535,18 @@ def hilbert(x):
   """Analytic signal via the on-ANE FFT: z(t) = x(t) + i * H[x](t).
 
   Returns (z_re, z_im) as numpy arrays: z_re == x and z_im is the Hilbert transform.
-  Any length >= 2 works -- the staged FFT plans for exactly N and does not pad (a prime N
-  degenerates to one dense N x N DFT, as everywhere else in aneforge.fft).
+  Any length from 2 to 65536 with no prime factor above 16384 works -- the staged FFT plans for
+  exactly N and does not pad (a prime N degenerates to one dense N x N DFT, as everywhere else in
+  aneforge.fft). Other lengths do not compile for the ANE and raise ValueError.
+  NaN or Inf in `x` makes both results all NaN, as in scipy.
   Oracle: `scipy.signal.hilbert`.
   """
   x = np.asarray(x, np.float32).ravel()
   N = x.shape[0]
   if N < 2: raise ValueError(f"hilbert: need at least 2 samples; got {N}")
+  _check_fft_len("hilbert: len(x)", N)
+  if not np.isfinite(x).all():                           # the ANE iFFT would return finite garbage
+    return np.full(N, np.nan, np.float32), np.full(N, np.nan, np.float32)
   # one-sided response in the freq domain. Even N has a Nyquist bin to halve, odd N does not --
   # applying the even branch to an odd length double-counts the top bin (relerr 2.6e-02 vs 1.2e-03
   # at N=255). Same split as scipy.signal.hilbert.
@@ -544,11 +561,6 @@ def hilbert(x):
   Xr, Xi = _fft_scaled(x, None, N)
   y_re, y_im = _ifft_scaled(Xr * h, Xi * h, N)
   return y_re.astype(np.float32), y_im.astype(np.float32)
-
-
-# Longest FFT, and largest single dense-DFT stage, that compile for the ANE (measured on M5 Pro).
-_FFT_MAX_LEN = 65536
-_FFT_MAX_STAGE = 16384
 
 
 def resample(x, num: int) -> np.ndarray:
@@ -574,10 +586,8 @@ def resample(x, num: int) -> np.ndarray:
   if num == L: return x
   if L == 1: return np.full(num, x[0], np.float32)       # a single sample is a constant signal
   if num == 1: return np.array([np.mean(x, dtype=np.float64)], np.float32)   # only DC survives
-  for name, N in (("len(x)", L), ("num", num)):
-    if N > _FFT_MAX_LEN or max(_factor(N)) > _FFT_MAX_STAGE:
-      raise ValueError(f"resample: {name}={N} is too long for the ANE FFT (max {_FFT_MAX_LEN}, "
-                       f"with no prime factor above {_FFT_MAX_STAGE})")
+  _check_fft_len("resample: len(x)", L)
+  _check_fft_len("resample: num", num)
   if not np.isfinite(x).all(): return np.full(num, np.nan, np.float32)   # the ANE iFFT would return finite garbage
   Xr, Xi = _fft_scaled(x, None, L)
   n = min(num, L)
