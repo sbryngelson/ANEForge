@@ -55,6 +55,22 @@ def test_hilbert_rejects_too_short():
     dsp.hilbert(np.zeros(1, np.float32))
 
 
+# 65537 and 96000 are over the length cap; 16411 is a prime over the dense-DFT stage cap
+@pytest.mark.parametrize("n", [16411, 65537, 96000])
+def test_hilbert_rejects_unsupported_length(n):
+  with pytest.raises(ValueError, match=rf"hilbert: len\(x\)={n} is too long"):
+    dsp.hilbert(np.ones(n, np.float32))
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("n", [8, 9])
+def test_hilbert_non_finite_input_gives_nan(bad, n):
+  x = np.ones(n, np.float32)
+  x[3] = bad
+  for z in dsp.hilbert(x):
+    assert z.shape == (n,) and z.dtype == np.float32 and np.isnan(z).all()
+
+
 def test_welch_rejects_non_pow2_nperseg():
   with pytest.raises(ValueError):
     dsp.welch(np.ones(16, np.float32), nperseg=12)

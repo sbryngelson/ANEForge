@@ -10,7 +10,7 @@ scipy_signal = pytest.importorskip("scipy.signal")
 
 
 # powers of two, even non-powers of two, and ODD lengths (which need scipy's other filter branch)
-@pytest.mark.parametrize("N", [256, 512, 1024, 300, 384, 255, 101])
+@pytest.mark.parametrize("N", [256, 512, 1024, 300, 384, 255, 101, 65536])
 def test_hilbert_matches_scipy(N):
   rng = np.random.default_rng(20260530)
   x = rng.standard_normal(N).astype(np.float32)
