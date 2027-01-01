@@ -13,7 +13,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import aneforge as af  # noqa: E402
-from aneforge.fft import fft, ifft, fft_plan, ifft_plan  # noqa: E402
+from aneforge.fft import _factor, fft, ifft, fft_plan, ifft_plan  # noqa: E402
 
 
 # windows: short constant vectors, computed host-side, applied as fp16 muls.
@@ -546,6 +546,11 @@ def hilbert(x):
   return y_re.astype(np.float32), y_im.astype(np.float32)
 
 
+# Longest FFT, and largest single dense-DFT stage, that compile for the ANE (measured on M5 Pro).
+_FFT_MAX_LEN = 65536
+_FFT_MAX_STAGE = 16384
+
+
 def resample(x, num: int) -> np.ndarray:
   """Resample a real signal to `num` samples by the FFT method (scipy.signal.resample).
 
@@ -554,6 +559,8 @@ def resample(x, num: int) -> np.ndarray:
   len(x) and `num` points (a prime length is one dense DFT, as elsewhere in aneforge.fft).
   `num == len(x)` returns a copy. The fp16 error scales with the whole input, not with what is kept,
   so cutting a long signal to a few samples is the least accurate case in relative terms.
+  NaN or Inf in `x` makes the whole result NaN, as in scipy. A transform length above 65536, or with a
+  prime factor above 16384, does not compile for the ANE and raises ValueError.
   """
   if np.iscomplexobj(x):
     raise ValueError("resample: x must be real")
@@ -567,6 +574,11 @@ def resample(x, num: int) -> np.ndarray:
   if num == L: return x
   if L == 1: return np.full(num, x[0], np.float32)       # a single sample is a constant signal
   if num == 1: return np.array([np.mean(x, dtype=np.float64)], np.float32)   # only DC survives
+  for name, N in (("len(x)", L), ("num", num)):
+    if N > _FFT_MAX_LEN or max(_factor(N)) > _FFT_MAX_STAGE:
+      raise ValueError(f"resample: {name}={N} is too long for the ANE FFT (max {_FFT_MAX_LEN}, "
+                       f"with no prime factor above {_FFT_MAX_STAGE})")
+  if not np.isfinite(x).all(): return np.full(num, np.nan, np.float32)   # the ANE iFFT would return finite garbage
   Xr, Xi = _fft_scaled(x, None, L)
   n = min(num, L)
   h = n // 2 + 1                                         # bins both lengths share

@@ -59,6 +59,32 @@ def test_resample_rejects_bad_x():
     dsp.resample(np.ones(8, np.complex64), 4)
 
 
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("num", [5, 12])
+def test_resample_non_finite_input_gives_nan(bad, num):
+  x = np.ones(8)
+  x[3] = bad
+  y = dsp.resample(x, num)
+  assert y.shape == (num,) and y.dtype == np.float32 and np.isnan(y).all()
+
+
+# 65537 and 96000 are over the length cap; 16411 is a prime over the dense-DFT stage cap
+@pytest.mark.parametrize("n", [16411, 65537, 96000])
+def test_resample_rejects_unsupported_length(n):
+  with pytest.raises(ValueError, match=rf"len\(x\)={n} is too long"):
+    dsp.resample(np.ones(n), 1000)
+  with pytest.raises(ValueError, match=f"num={n} is too long"):
+    dsp.resample(np.ones(1000), n)
+
+
+@requires_ane
+@pytest.mark.parametrize("L,num", [(65536, 1000), (1000, 65536)])
+def test_resample_longest_supported_length(L, num):
+  ss = pytest.importorskip("scipy.signal")
+  x = np.random.default_rng(20260530).standard_normal(L).astype(np.float32)
+  assert _relerr(dsp.resample(x, num), ss.resample(x.astype(np.float64), num)) < _TOL
+
+
 def test_resample_same_length_returns_a_copy():
   x = np.arange(5, dtype=np.float32)
   y = dsp.resample(x, np.int64(5))
