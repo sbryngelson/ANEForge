@@ -11,6 +11,7 @@ REPO = Path(__file__).resolve().parents[1]
 CANARY_DIR = REPO / "bench" / "results" / "canary"
 TABLE = REPO / "docs" / "compatibility.md"
 ISSUES = "https://github.com/sbryngelson/ANEForge/issues"
+COMMITS = "https://github.com/sbryngelson/ANEForge/commit"
 
 # tests/test_corners.py and tests/test_shapes.py. Larger square SDPA cases decompose
 # because both sequence lengths are >= 512 (aneforge/graph.py: SDPA_NATIVE_MIN_BOTH).
@@ -23,29 +24,41 @@ def _cell(value):
   return "".join(c if c.isalnum() or c in " .(),@-/~=" else f"&#{ord(c)};" for c in str(value))
 
 
+def _commit(git):
+  # Link the merge-base with main: a PR branch's own commit is not on main after a squash merge.
+  main = git.get("main") or {}
+  base, short = main.get("merge_base"), main.get("merge_base_short")
+  ahead = main.get("commits_ahead") if base and short else None
+  text = f"[{_cell(short)}]({COMMITS}/{_cell(base)})" if base and short else _cell(git.get("short"))
+  notes = ([f"+{ahead}"] if ahead else []) + (["dirty"] if git.get("dirty") else [])
+  return text + (f" ({', '.join(notes)})" if notes else "")
+
+
 def _row(chip, build, report):
   env = report["machine"]["environment"]
   git = env.get("aneforge_git") or {}
   # A RED corpus exits nonzero but still supplies a gate and per-variant results.
   results = {s["step"]: s.get("result") or {} for s in report["steps"]}
+  # A step that ran but left no result shows how it ended, so a dash only means it has nothing to report.
+  ended = {s["step"]: s.get("status") for s in report["steps"] if not s.get("result") and s.get("status") != "ok"}
   corpus = results.get("corpus", {})
   gate = corpus.get("gate")
   native = [v for v in corpus.get("variants", []) if v["name"] in NATIVE_SDPA]
   failures = results.get("slice_offset", {}).get("not_ok")
   limits = results.get("program_limits", {})
   numeric = results.get("numeric_cliffs", {})
-  matmul, saturation, reduce = _fmt_cliff(numeric)
-  if "cliff" not in numeric.get("slice_saturation", {}): saturation = None
+  matmul, saturation, reduce = _fmt_cliff(numeric) if numeric else [ended.get("numeric_cliffs")] * 3
+  if numeric and "cliff" not in numeric.get("slice_saturation", {}): saturation = None
   cells = [
     chip, f"{env.get('macos_version') or 'unknown'} ({build})",
-    f"{gate['green']}/{gate['total']}" if gate else None,
-    f"{sum(v['status'] == 'PASS' for v in native)}/{len(native)}" if native else None,
-    f"{failures['raw']} / {failures['default']}" if failures else None,
-    limits.get("max_ports"), limits.get("slots_alone"), matmul, saturation, reduce,
-    (git.get("short") or "-") + (" (dirty)" if git.get("dirty") else ""),
-    "@" + report["contributor"] if report.get("contributor") else None,
+    f"{gate['green']}/{gate['total']}" + (" (RED)" if gate["verdict"] == "RED" else "") if gate else ended.get("corpus"),
+    f"{sum(v['status'] == 'PASS' for v in native)}/{len(native)}" if native else ended.get("corpus"),
+    f"{failures['raw']} / {failures['default']}" if failures else ended.get("slice_offset"),
+    limits.get("max_ports", ended.get("program_limits")), limits.get("slots_alone", ended.get("program_limits")),
+    matmul, saturation, reduce,
   ]
-  return "| " + " | ".join(_cell(c) for c in cells) + " |"
+  contributor = "@" + report["contributor"] if report.get("contributor") else None
+  return "| " + " | ".join([*map(_cell, cells), _commit(git), _cell(contributor)]) + " |"
 
 
 def render(reports):
@@ -60,7 +73,8 @@ def render(reports):
     "# Chip and macOS compatibility",
     "",
     "The latest [canary report](https://github.com/sbryngelson/ANEForge/tree/main/bench/results/canary) "
-    "for each chip and macOS build. A dash means the report has no result for that cell.",
+    "for each chip and macOS build. A dash means the report has no result for that cell. "
+    "`failed`, `timeout`, `crashed` or `unparsed` means the step ran but left no usable result.",
     "",
     "| Chip | macOS (build) | Corpus (1) | Native SDPA (2) | Slice failures (3) | Ports (4) | Slots (5) | "
     "Matmul (6) | Slice (7) | Reduce (8) | Commit (9) | Contributor (10) |",
@@ -69,7 +83,7 @@ def render(reports):
   lines.extend(_row(chip, build, report) for (chip, build), report in sorted(latest.items()))
   lines.extend([
     "",
-    "1. [Corpus](development.md#tests): green variants / total, including expected failures as green.",
+    "1. [Corpus](development.md#tests): green variants / total, including expected failures as green. RED means the gate failed.",
     f"2. [Native SDPA]({ISSUES}/286): passes / cases for `sdpa_S256` and `sdpa_region_cut_region`. "
     "These do not test causal or masked attention.",
     f"3. [Slice offset]({ISSUES}/310): raw / default failures. Default includes compiler workarounds.",
@@ -78,7 +92,8 @@ def render(reports):
     "6. [Matmul](numeric-cliffs.md): approximate output magnitude at overflow for the first measured K.",
     "7. [Slice](numeric-cliffs.md): magnitude at saturation, or no clamp in the tested range.",
     "8. [Reduce](numeric-cliffs.md): largest integer sum up to which all results were exact.",
-    "9. Commit of the tested checkout. Dirty means it had local changes.",
+    "9. Commit on `main` that the tested checkout is based on, or the tested commit, unlinked, if that is not "
+    "recorded. `+n` means n commits ahead of `main`. Dirty means it had local changes.",
     f"10. Contributor credited in the selected [report]({ISSUES}/325).",
     "",
     "After adding a report, run `python bench/aggregate_canary.py` and commit the updated page.",

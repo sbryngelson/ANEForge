@@ -188,8 +188,9 @@ releases after v0.4.0; v0.4.0 and earlier are affected, so upgrade if you are on
   return wrong or non-finite results. `python bench/slice_offset_probe.py` shows whether a
   machine has the underlying behaviour.
 
-Both were seen on M4 Pro and M5 Pro (the first) or M5 Pro only (the second); other chips
-on 27.2 have not been checked for either.
+The first was seen on M4 Pro and M5 Pro, the second on M5 Pro and M4 Max. The
+[compatibility table](compatibility.md) has the slice probe results for each chip and macOS
+build reported so far.
 
 ## "What if Apple changes the private API?"
 

@@ -18,8 +18,9 @@ No sudo and no power measurement.
   PYTHONPATH=. python3 bench/canary.py
   PYTHONPATH=. python3 bench/canary.py --only corpus slice_offset
 
-Writes bench/results/canary/canary-<chip>-<model>-<hwhash>-<run_id>.json. Open a PR with it, or paste
-the summary it prints into issue #325 with your chip and macOS build.
+Writes bench/results/canary/canary-<chip>-<model>-<hwhash>-<run_id>.json. Run bench/aggregate_canary.py to
+update docs/compatibility.md and open a PR with both, or paste the summary it prints into issue #325 with
+your chip and macOS build.
 """
 from __future__ import annotations
 
@@ -223,7 +224,8 @@ def main() -> int:
   a = ap.parse_args()
   path, report = run_canary(Path(a.out) if a.out else None, a.only, a.contributor)
   print("\n" + "\n".join(summary_lines(report)))
-  print(f"\nwrote {path}\nOpen a PR with it, or paste the summary above into issue #325.")
+  print(f"\nwrote {path}\nRun python3 bench/aggregate_canary.py and open a PR with the report and docs/compatibility.md,"
+        " or paste the summary above into issue #325.")
   return 0
 
 
