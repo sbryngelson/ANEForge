@@ -1,7 +1,8 @@
 """The program pool (aneforge/_runtime.py): least recently used idle programs are unloaded when
 the ANE runs out of slots, and reload on their next use. Off-device against a fake runtime with
-a fixed number of slots; the last test runs the real thing."""
+a fixed number of slots; the last tests run the real thing."""
 import gc
+import os
 import threading
 
 import numpy as np
@@ -72,6 +73,7 @@ def fake(monkeypatch):
   monkeypatch.setattr(_circuit, "_sleep", lambda s: pytest.fail("an evict-and-retry must not trip the compile backoff"))
   _circuit.reset()
   yield lib
+  for p in list(rt._programs): p.release()  # failed assertions may keep fake handles alive past teardown
   _circuit.reset()
 
 
@@ -145,13 +147,75 @@ def test_programs_sharing_a_slot_go_together(fake, build):
   assert not twins[0]._evicted and ps[0]._evicted
 
 
-def test_lost_inputs_raise_instead_of_computing_on_zeros(fake, build):
+def test_partial_feed_keeps_other_inputs_after_eviction(fake, build):
   p = build(0)
   _eval(p, 1.0, 5.0)
   assert rt._evict_idle(1) == 1
-  with pytest.raises(RuntimeError, match=r"\['y'\] lost their data"): p.eval({"x": X})
-  assert _eval(p, 1.0, 5.0) == 7.0
-  assert p.eval({"x": X * 2})["out"][0, 0] == 9.0          # y is still there
+  np.testing.assert_array_equal(p.eval({"x": X * 2})["out"], 9.0)
+  assert rt._evict_idle(1) == 1
+  np.testing.assert_array_equal(p.eval({"y": X})["out"], 5.0)
+
+
+def test_partial_input_view_after_eviction(fake, build):
+  p = build(0)
+  _eval(p, 1.0, 5.0)
+  assert rt._evict_idle(1) == 1
+  p.input_view("x")[0, 0] = 2.0
+  p.execute()
+  np.testing.assert_array_equal(p.read_output("out"), [[9., 7., 7., 7.]])
+
+
+def test_odd_uint8_port_survives_eviction(fake, tmp_path):
+  mil = tmp_path / "model.mil"; mil.write_text("program")
+  p = rt.E5RT.compile(mil, cache_dir=str(tmp_path / "cache"), inputs={"x": (7,)}, outputs={"out": (1, 4)},
+                      input_dtypes={"x": "uint8"})
+  data = np.array([0, 255, 1, 2, 3, 4, 5], np.uint8)
+  p.eval({"x": data})
+  assert rt._evict_idle(1) == 1
+  p.execute()
+  np.testing.assert_array_equal(fake.progs[p._handle][1][b"x"].view(np.uint8), np.append(data, np.uint8(0)))
+
+
+def test_failed_restore_frees_handle_and_can_retry(fake, build, monkeypatch):
+  p = build(0)
+  _eval(p, 1.0, 5.0)
+  assert rt._evict_idle(1) == 1
+  with monkeypatch.context() as m:
+    m.setattr(fake, "ane_e5rt_program_set_input_fp16", lambda *_: -1)
+    with pytest.raises(RuntimeError, match="set_input"): p.execute()
+  assert not fake.progs and af.live_programs()["evicted"] == 1
+  p.execute()
+  np.testing.assert_array_equal(p.read_output("out"), 7.0)
+
+
+def test_relative_paths_survive_chdir(fake, tmp_path, monkeypatch):
+  monkeypatch.chdir(tmp_path)
+  (tmp_path / "model.mil").write_text("program")
+  p = rt.E5RT.compile("model.mil", cache_dir="cache", inputs={"x": (1, 4), "y": (1, 4)}, outputs={"out": (1, 4)})
+  monkeypatch.chdir(tmp_path.parent)
+  assert rt._evict_idle(1) == 1
+  assert _eval(p) == 2.0
+  assert p._cache_dir == str(tmp_path / "cache")
+
+
+def test_stale_dispatch_library(tmp_path, monkeypatch):
+  from aneforge import build
+  monkeypatch.delenv("ANEFORGE_DYLIB", raising=False)
+  monkeypatch.setattr(rt, "__file__", str(tmp_path / "_runtime.py"))
+  monkeypatch.setattr(build, "_cache_dir", lambda: tmp_path / "cache")
+  lib = tmp_path / "_lib" / rt._DYLIB
+  lib.parent.mkdir()
+  lib.touch()
+  os.utime(lib, (1, 1))
+  lib.with_name("ane_e5rt_dispatch.mm").touch()
+  monkeypatch.setenv("ANEFORGE_NO_AUTOBUILD", "1")
+  with pytest.raises(FileNotFoundError, match="stale"): rt._find_dylib()
+  monkeypatch.delenv("ANEFORGE_NO_AUTOBUILD")
+  rebuilt = tmp_path / "cache" / rt._DYLIB
+  monkeypatch.setattr(build, "build_dylib", lambda: rebuilt)
+  assert rt._find_dylib() == rebuilt
+  monkeypatch.setenv("ANEFORGE_DYLIB", str(lib))
+  assert rt._find_dylib() == lib
 
 
 def test_last_output_survives_eviction(fake, build):
@@ -192,6 +256,20 @@ def test_pool_can_be_disabled(fake, build, monkeypatch):
   ps = [build(i) for i in range(6)]
   with pytest.raises(af.ANEResourceError): build(6)
   assert not any(p._evicted for p in ps)
+
+
+@pytest.mark.requires_ane
+def test_reload_after_chdir_and_partial_edit(tmp_path, monkeypatch):
+  monkeypatch.chdir(tmp_path)
+  x = np.ones((1, 64), np.float16)
+  net = af.compile(af.input(x.shape) * 3.0, build_dir="relative")
+  np.testing.assert_array_equal(net(x), 3.0)
+  assert rt._evict_idle(1) == 1
+  monkeypatch.chdir(tmp_path.parent)
+  net.input_view()[0, 0] = 2.0
+  net.execute()
+  x[0, 0] = 2.0
+  np.testing.assert_array_equal(net.output_view(), x * 3.0)
 
 
 @pytest.mark.requires_ane

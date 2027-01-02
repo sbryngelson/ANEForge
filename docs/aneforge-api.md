@@ -342,6 +342,10 @@ keeps its buffers, so ANEForge frees slots and retries that run the same way.
 - A program is never unloaded while it is running, or once you use its buffers directly
   (`input_view`, `output_view`, `execute`, or the resident-state calls that the LLM decoder
   and trainers use). Those stay loaded until released.
+- While a program is unloaded, ANEForge keeps a copy of each previously fed input in host
+  memory. Reloading restores those values, so editing part of an input leaves the rest intact.
+- Relative build and cache paths are resolved at compile time. Changing the working directory
+  later does not affect reloads.
 - A program whose build files changed or were deleted after it was compiled is not unloaded.
 - `af.live_programs()` returns counts for this process: `loaded`, `pinned`, `evicted` and
   `evictions`. If `evictions` keeps climbing, the working set does not fit and calls are paying

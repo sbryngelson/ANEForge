@@ -24,18 +24,21 @@ def _find_dylib() -> Path:
   """Locate libane_e5rt_dispatch.dylib, building on first use if needed. Order: ANEFORGE_DYLIB, packaged `_lib/`, legacy `ane_build/lib/`, build cache, else compile-and-cache. ANEFORGE_NO_AUTOBUILD=1 requires an explicit build."""
   override = os.environ.get("ANEFORGE_DYLIB")
   if override and Path(override).expanduser().exists(): return Path(override).expanduser()
+  from .build import _cache_dir, build_dylib
   here = Path(__file__).resolve()
   bundled = here.parent / "_lib" / _DYLIB
-  if bundled.exists(): return bundled
-  for up in range(len(here.parents)):                      # legacy ane_build/lib
-    candidate = here.parents[up] / "ane_build" / "lib" / _DYLIB
-    if candidate.exists(): return candidate
-  from .build import _cache_dir, build_dylib
-  cached = _cache_dir() / _DYLIB
-  if cached.exists(): return cached
+  # An older shim can export the same symbols but lack execute error reporting.
+  sources = (bundled.with_name("ane_e5rt_dispatch.mm"), bundled.with_name("e5rt_api.h"))
+  newest = max((p.stat().st_mtime_ns for p in sources if p.exists()), default=0)
+  legacy = (parent / "ane_build" / "lib" / _DYLIB for parent in here.parents)
+  stale = False
+  for candidate in (bundled, *legacy, _cache_dir() / _DYLIB):
+    if not candidate.exists(): continue
+    if candidate.stat().st_mtime_ns >= newest: return candidate
+    stale = True
   if os.environ.get("ANEFORGE_NO_AUTOBUILD"):
     raise FileNotFoundError(
-      f"{_DYLIB} not built. Build it with:\n"
+      f"{_DYLIB} {'is stale' if stale else 'not built'}. Build it with:\n"
       "  python -m aneforge.build      # or: sh aneforge/_lib/build.sh"
     )
   return build_dylib()
@@ -247,7 +250,7 @@ class Program:
     self._evicted = False
     self._busy = 0                   # evals in progress
     self._fed: set[str] = set()      # input ports holding caller data
-    self._lost: set[str] = set()     # of those, the ones an eviction dropped and nobody has refilled
+    self._saved_inputs: dict[str, np.ndarray] = {}  # raw port contents while evicted
     self._reload_lock = threading.Lock()
     with _pool_lock:
       self._last_used = next(_clock)
@@ -260,9 +263,11 @@ class Program:
 
   def _evict(self) -> None:
     """Unload, keeping what `_reload` needs (pool lock held)."""
+    # A later input_view may edit just part of a port. Save the actual wire bytes,
+    # including the padding on odd-sized uint8 inputs, only when unloading.
+    self._saved_inputs = {name: self._input_words(name).copy() for name in self._fed}
     _lib.ane_e5rt_program_release(self._handle)
     self._handle, self._evicted = 0, True
-    self._lost, self._fed = self._lost | self._fed, set()
     _LIVE[0] -= 1
     _evictions[0] += 1
 
@@ -275,6 +280,12 @@ class Program:
                            " was changed or deleted since. Compile the graph again.")
       handle = _load(self._mil_path, self._cache_dir, self._inputs, self._outputs, self._device_mask,
                      self._input_dtypes)
+      try:
+        for name, words in self._saved_inputs.items(): self._write_input(handle, name, words)
+      except BaseException:
+        _lib.ane_e5rt_program_release(handle)
+        raise
+      self._saved_inputs.clear()
       with _pool_lock:
         self._handle, self._evicted = handle, False
         _LIVE[0] += 1
@@ -289,9 +300,6 @@ class Program:
       self._buffer_view(name, self._outputs[name], _lib.ane_e5rt_program_output_buffer)[...] = buf
 
   def _run(self) -> None:
-    if self._lost:
-      raise RuntimeError(f"input port(s) {sorted(self._lost)} lost their data when this program was unloaded to"
-                         " free an ANE slot; feed every input again before running it.")
     rc = _lib.ane_e5rt_program_execute(self._handle)
     if rc == 0: return
     displaced = bool(self._handle) and _last_failure() == _DISPLACED
@@ -300,6 +308,15 @@ class Program:
       if rc == 0: return
     hint = " The ANE may be out of program slots: release programs you no longer need." if displaced else ""
     raise RuntimeError(f"execute failed rc={rc}.{hint}")
+
+  def _input_words(self, name: str) -> np.ndarray:
+    size = _port_bytes(self._inputs[name], self._input_dtypes.get(name, "fp16"))
+    return self._buffer_view(name, (size // 2,), _lib.ane_e5rt_program_input_buffer).view(np.uint16)
+
+  @staticmethod
+  def _write_input(handle: int, name: str, view: np.ndarray) -> None:
+    rc = _lib.ane_e5rt_program_set_input_fp16(handle, name.encode(), _ptr(view), view.size)
+    if rc != 0: raise RuntimeError(f"set_input({name}) failed rc={rc}")
 
   def _feed(self, name: str, arr: np.ndarray) -> None:
     """Copy `arr` into input port `name` (fp16 view, or raw bytes via uint16 view for uint8 ports)."""
@@ -310,9 +327,8 @@ class Program:
       view = b.view(np.uint16)
     else:
       view = _u16(arr)
-    rc = _lib.ane_e5rt_program_set_input_fp16(self._handle, name.encode(), _ptr(view), view.size)
-    if rc != 0: raise RuntimeError(f"set_input({name}) failed rc={rc}")
-    self._fed.add(name); self._lost.discard(name)
+    self._write_input(self._handle, name, view)
+    self._fed.add(name)
 
   def eval(self, inputs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     with _pool_lock:
@@ -352,7 +368,6 @@ class Program:
       raise RuntimeError(
         f"share_buffer(op{src_op_idx}.{src_out_port}->op{dst_op_idx}.{dst_in_port}) "
         f"failed rc={rc}")
-    self._lost.discard(dst_in_port)
 
   def set_input(self, name: str, arr: np.ndarray) -> None:
     """Write one input port (feed a data port / seed resident state)."""
@@ -391,9 +406,7 @@ class Program:
     """Writable fp16 view onto the persistent ANE-visible INPUT buffer; write in place then `execute()` (skips the host->device copy). Valid only while the Program is alive."""
     if name not in self._inputs: raise KeyError(f"unknown input port: {name!r}")
     self._pin()
-    view = self._buffer_view(name, self._inputs[name], _lib.ane_e5rt_program_input_buffer)
-    self._lost.discard(name)                              # the caller fills it through the view
-    return view
+    return self._buffer_view(name, self._inputs[name], _lib.ane_e5rt_program_input_buffer)
 
   def output_view(self, name: str) -> np.ndarray:
     """fp16 view onto the persistent ANE-visible OUTPUT buffer (valid after `execute()`); `.copy()` to retain across the next `execute()`."""
@@ -404,6 +417,7 @@ class Program:
   def release(self) -> None:
     with _pool_lock:
       self._evicted = False                               # released for good: no reload
+      self._saved_inputs.clear()
       if self._handle:
         _lib.ane_e5rt_program_release(self._handle)
         self._handle = 0
@@ -457,7 +471,8 @@ class E5RT:
   def compile(mil_path, *, cache_dir=os.path.join(os.path.expanduser("~"), ".cache", "aneforge", "e5rt"),
               inputs: dict[str, tuple[int, ...]], outputs: dict[str, tuple[int, ...]],
               device_mask: int = ANE_MASK, input_dtypes: dict | None = None) -> Program:
-    mil_path, cache_dir = os.fspath(mil_path), os.fspath(cache_dir)
+    # Reload may happen after the caller changes working directory.
+    mil_path, cache_dir = os.path.abspath(mil_path), os.path.abspath(cache_dir)
     Path(cache_dir).mkdir(parents=True, exist_ok=True)
     if not os.path.exists(mil_path): raise FileNotFoundError(mil_path)
     input_dtypes = dict(input_dtypes or {})
