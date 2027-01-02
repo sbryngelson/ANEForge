@@ -6,6 +6,7 @@ The latest [canary report](https://github.com/sbryngelson/ANEForge/tree/main/ben
 | Chip | macOS (build) | Corpus (1) | Native SDPA (2) | Slice failures (3) | Ports (4) | Slots (5) | Matmul (6) | Slice (7) | Reduce (8) | Commit (9) | Contributor (10) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Apple M4 Max | 27.2.1 (26B131) | 90/90 | 2/2 | 9 / 0 | 255 | 124 | ~32759 | exact (no clamp) | &#60;= 2048 | [899513fe688b](https://github.com/sbryngelson/ANEForge/commit/899513fe688bef24191f5c269cd38cb709f331dd) (+1) | @eaglstun |
+| Apple M4 Max | 27.3.1 (26C91) | 90/90 | 2/2 | 9 / 0 | 255 | 144 | ~32759 | exact (no clamp) | &#60;= 2048 | [f11af6da5d0f](https://github.com/sbryngelson/ANEForge/commit/f11af6da5d0ff1fbbe718736d2a8451ed35fa9e5) (+1) | @eaglstun |
 
 1. [Corpus](development.md#tests): green variants / total, including expected failures as green. RED means the gate failed.
 2. [Native SDPA](https://github.com/sbryngelson/ANEForge/issues/286): passes / cases for `sdpa_S256` and `sdpa_region_cut_region`. These do not test causal or masked attention.
