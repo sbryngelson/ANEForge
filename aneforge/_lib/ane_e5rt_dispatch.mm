@@ -335,7 +335,7 @@ static void op_free_ports_and_op(ane_e5rt_op_t *op) {
   op->library = NULL;
 }
 
-// Where the last ane_e5rt_program_compile on this thread failed, and the e5rt code it
+// Where the last ane_e5rt_program_compile or _execute on this thread failed, and the e5rt code it
 // got, so the caller can say what went wrong instead of pointing at stderr. The stage
 // names are the ones the fprintf lines below use.
 static __thread const char *g_fail_stage = "";
@@ -684,9 +684,9 @@ extern "C" int ane_e5rt_program_output_buffer(ane_e5rt_program_t *prog, const ch
 
 extern "C" int ane_e5rt_program_execute(ane_e5rt_program_t *prog) {
   if (!prog || !prog->stream) return -1;
-  if (finalize_program(prog) != 0) return -1;
+  if (finalize_program(prog) != 0) { FAIL_AT("encode", -1); return -1; }
   e5rt_error_code_t err = e5rt_execution_stream_execute_sync(prog->stream);
-  if (err) { fprintf(stderr, "execute_sync err=%lld\n", (long long)err); return -1; }
+  if (err) { FAIL_AT("execute", err); fprintf(stderr, "execute_sync err=%lld\n", (long long)err); return -1; }
   return 0;
 }
 

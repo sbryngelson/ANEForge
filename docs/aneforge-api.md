@@ -322,11 +322,37 @@ Two limits show up as compile failures. Measured on an M5 Pro under macOS 27.2.1
 - **Loaded programs: roughly 115-127, for the whole machine.** Measured 115-123 on an M5
   Pro and 124-127 on an M4 Max, both under macOS 27.2.1; the count a process sees depends
   on what else holds slots. Every process using the ANE draws on the same slots (with
-  another process holding 100, a process could load 15-24).
-  Identical programs share a slot. When none is free, the program compiles but will not
-  load, and the compile raises `af.ANEResourceError` (a `RuntimeError`) giving how many
-  this process holds. `Model.release()` frees a slot, as does dropping the last reference
-  to a model.
+  another process holding 100, a process could load 15-24). The same M4 Max loaded 144
+  under macOS 27.3.1, so do not rely on the number.
+  Identical programs share a slot. `Model.release()` frees a slot, as does dropping the
+  last reference to a model.
+
+### Running out of program slots
+
+When no slot is free, ANEForge unloads this process's least recently used idle programs and
+retries the load once. An unloaded model still works: it reloads from its build directory on
+the next call, which adds a few milliseconds or more to that call. If a retry fails too, the
+compile raises `af.ANEResourceError` (a `RuntimeError`) giving how many programs this process
+holds.
+
+macOS does some of this itself: at the limit, a load sometimes succeeds by displacing the
+machine's least recently used program, which then fails to execute until a slot is free. It
+keeps its buffers, so ANEForge frees slots and retries that run the same way.
+
+- A program is never unloaded while it is running, or once you use its buffers directly
+  (`input_view`, `output_view`, `execute`, or the resident-state calls that the LLM decoder
+  and trainers use). Those stay loaded until released.
+- While a program is unloaded, ANEForge keeps a copy of each previously fed input in host
+  memory. Reloading restores those values, so editing part of an input leaves the rest intact.
+- Relative build and cache paths are resolved at compile time. Changing the working directory
+  later does not affect reloads.
+- A program whose build files changed or were deleted after it was compiled is not unloaded.
+- `af.live_programs()` returns counts for this process: `loaded`, `pinned`, `evicted` and
+  `evictions`. If `evictions` keeps climbing, the working set does not fit and calls are paying
+  for reloads.
+- `ANEFORGE_PROGRAM_POOL=0` turns this off, so a full machine raises right away.
+
+The pool cannot unload other processes' programs, including ANEForge's own netplist workers.
 
 ## Compile-failure backoff guard
 

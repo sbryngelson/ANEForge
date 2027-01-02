@@ -38,6 +38,7 @@ LO, HI = 2, 1024          # port bisection bounds (total ports)
 
 def _worker(kind: str, n: int) -> str:
   os.environ["ANEFORGE_DISABLE_COMPILE_BREAKER"] = "1"
+  os.environ["ANEFORGE_PROGRAM_POOL"] = "0"      # count real slots: no evicting to make room
   import warnings
   warnings.filterwarnings("ignore")
   import numpy as np
